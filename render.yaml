@@ -215,9 +215,9 @@ services:
         sync: false
       - key: SUBSCRIPTION_CANCEL_URL
         sync: false
-  - type: static
+  - type: web
     name: notell-web
-    plan: free
+    runtime: static
     buildCommand: cd frontend && npm ci && npm run build
     staticPublishPath: frontend/dist
     routes:
