@@ -14,7 +14,9 @@ services:
       - key: PORT
         value: "10000"
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: notell-test-db
+          property: connectionString
       - key: DATABASE_SCHEMA
         value: core
       - key: JWT_SECRET
@@ -120,7 +122,9 @@ services:
       - key: PORT
         value: "10000"
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: notell-test-db
+          property: connectionString
       - key: DATABASE_SCHEMA
         value: channel
       - key: JWT_SECRET
@@ -158,7 +162,9 @@ services:
       - key: PORT
         value: "10000"
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: notell-test-db
+          property: connectionString
       - key: DATABASE_SCHEMA
         value: message
       - key: JWT_SECRET
@@ -193,7 +199,9 @@ services:
       - key: PORT
         value: "10000"
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: notell-test-db
+          property: connectionString
       - key: DATABASE_SCHEMA
         value: live
       - key: JWT_SECRET
@@ -242,7 +250,9 @@ services:
       - key: PORT
         value: "10000"
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: notell-test-db
+          property: connectionString
       - key: DATABASE_SCHEMA
         value: payment
       - key: JWT_SECRET
