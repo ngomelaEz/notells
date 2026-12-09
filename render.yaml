@@ -16,11 +16,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
-        generateValue: true      - key: JWT_SECRET
-        fromService:
-          name: notell
-          type: web
-          envVarKey: JWT_SECRET
+        generateValue: true
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
