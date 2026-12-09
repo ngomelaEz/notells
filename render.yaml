@@ -16,7 +16,11 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
-        sync: false
+        generateValue: true      - key: JWT_SECRET
+        fromService:
+          name: notell
+          type: web
+          envVarKey: JWT_SECRET
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
@@ -120,7 +124,10 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
-        sync: false
+        fromService:
+          name: notell
+          type: web
+          envVarKey: JWT_SECRET
       - key: CHANNEL_INTERNAL_SERVICE_KEY
         sync: false
       - key: PAYMENT_SERVICE_URL
@@ -153,7 +160,10 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
-        sync: false
+        fromService:
+          name: notell
+          type: web
+          envVarKey: JWT_SECRET
       - key: FRONTEND_URL
         fromService:
           name: notell-web
@@ -183,7 +193,10 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
-        sync: false
+        fromService:
+          name: notell
+          type: web
+          envVarKey: JWT_SECRET
       - key: FRONTEND_URL
         fromService:
           name: notell-web
@@ -227,7 +240,10 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
-        sync: false
+        fromService:
+          name: notell
+          type: web
+          envVarKey: JWT_SECRET
       - key: FRONTEND_URL
         fromService:
           name: notell-web
