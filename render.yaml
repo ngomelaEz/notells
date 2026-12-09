@@ -15,6 +15,8 @@ services:
         value: "10000"
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_SCHEMA
+        value: core
       - key: JWT_SECRET
         generateValue: true
       - key: GOOGLE_CLIENT_ID
@@ -119,6 +121,8 @@ services:
         value: "10000"
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_SCHEMA
+        value: channel
       - key: JWT_SECRET
         fromService:
           name: notell
@@ -155,6 +159,8 @@ services:
         value: "10000"
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_SCHEMA
+        value: message
       - key: JWT_SECRET
         fromService:
           name: notell
@@ -188,6 +194,8 @@ services:
         value: "10000"
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_SCHEMA
+        value: live
       - key: JWT_SECRET
         fromService:
           name: notell
@@ -235,6 +243,8 @@ services:
         value: "10000"
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_SCHEMA
+        value: payment
       - key: JWT_SECRET
         fromService:
           name: notell
