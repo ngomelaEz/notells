@@ -12,7 +12,7 @@ services:
       - key: APP_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: "10000"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
@@ -24,13 +24,25 @@ services:
       - key: GOOGLE_REDIRECT_URL
         sync: false
       - key: FRONTEND_URL
-        value: https://notell-web.onrender.com
+        fromService:
+          name: notell-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: SERVER_URL
-        value: https://notell.onrender.com
+        fromService:
+          name: notell
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: MUSIC_SERVICE_URL
-        value: https://music-unnd.onrender.com
+        fromService:
+          name: music
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: MEDIA_PUBLIC_URL
-        sync: false
+        fromService:
+          name: notell
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: STORAGE_DRIVER
         value: b2
       - key: B2_ENDPOINT
@@ -43,6 +55,7 @@ services:
         sync: false
       - key: B2_REGION
         sync: false
+
   - type: web
     name: music
     runtime: go
@@ -56,13 +69,15 @@ services:
       - key: APP_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: "10000"
       - key: FRONTEND_URL
-        value: https://notell-web.onrender.com
+        fromService:
+          name: notell-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: MUSIC_PROVIDER
         value: 7digital
-      # External PostgreSQL (Neon free tier). Keep the service architecture unchanged.
-      # Set this secret in Render to the Neon pooled connection string.
+      # External PostgreSQL (Neon). Enter the pooled connection string in Render.
       - key: MUSIC_DATABASE_URL
         sync: false
       - key: MUSIC_TRENDS_STORE
@@ -87,6 +102,7 @@ services:
         value: TZ
       - key: MUSIC_MAX_SEGMENT_SECONDS
         value: "60"
+
   - type: web
     name: channel
     runtime: go
@@ -100,7 +116,7 @@ services:
       - key: APP_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: "10000"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
@@ -108,11 +124,18 @@ services:
       - key: CHANNEL_INTERNAL_SERVICE_KEY
         sync: false
       - key: PAYMENT_SERVICE_URL
-        value: https://payment-u3hq.onrender.com
+        fromService:
+          name: payment
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: INTERNAL_SERVICE_KEY
         sync: false
       - key: FRONTEND_URL
-        value: https://notell-web.onrender.com
+        fromService:
+          name: notell-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+
   - type: web
     name: message
     runtime: go
@@ -126,19 +149,23 @@ services:
       - key: APP_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: "10000"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         sync: false
       - key: FRONTEND_URL
-        value: https://notell-web.onrender.com
+        fromService:
+          name: notell-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: LIVEKIT_URL
         sync: false
       - key: LIVEKIT_API_KEY
         sync: false
       - key: LIVEKIT_API_SECRET
         sync: false
+
   - type: web
     name: live
     runtime: go
@@ -152,19 +179,28 @@ services:
       - key: APP_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: "10000"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         sync: false
       - key: FRONTEND_URL
-        value: https://notell-web.onrender.com
+        fromService:
+          name: notell-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: PAYMENT_SERVICE_URL
-        value: https://payment-u3hq.onrender.com
+        fromService:
+          name: payment
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: INTERNAL_SERVICE_KEY
         sync: false
       - key: CHANNEL_SERVICE_URL
-        value: https://channel-g90c.onrender.com
+        fromService:
+          name: channel
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: CHANNEL_INTERNAL_SERVICE_KEY
         sync: false
       - key: LIVEKIT_URL
@@ -173,6 +209,7 @@ services:
         sync: false
       - key: LIVEKIT_API_SECRET
         sync: false
+
   - type: web
     name: payment
     runtime: go
@@ -186,15 +223,21 @@ services:
       - key: APP_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: "10000"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         sync: false
       - key: FRONTEND_URL
-        value: https://notell-web.onrender.com
+        fromService:
+          name: notell-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: PUBLIC_APP_URL
-        value: https://notell-web.onrender.com
+        fromService:
+          name: notell-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: GIFT_ADMIN_KEY
         sync: false
       - key: STRIPE_SECRET_KEY
@@ -215,6 +258,7 @@ services:
         sync: false
       - key: SUBSCRIPTION_CANCEL_URL
         sync: false
+
   - type: web
     name: notell-web
     runtime: static
@@ -226,19 +270,34 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_SERVER_URL
-        value: https://notell.onrender.com
-      - key: VITE_API_URL
-        value: https://notell.onrender.com/api
+        fromService:
+          name: notell
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: VITE_MUSIC_SERVICE_URL
-        value: https://music-unnd.onrender.com
+        fromService:
+          name: music
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: VITE_MUSIC_COUNTRY
         value: TZ
       - key: VITE_CHANNEL_SERVICE_URL
-        value: https://channel-g90c.onrender.com
+        fromService:
+          name: channel
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: VITE_MESSAGE_SERVICE_URL
-        value: https://message-yinu.onrender.com
+        fromService:
+          name: message
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: VITE_LIVE_SERVICE_URL
-        value: https://live-m1qg.onrender.com
+        fromService:
+          name: live
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: VITE_PAYMENT_SERVICE_URL
-        value: https://payment-u3hq.onrender.com
-
+        fromService:
+          name: payment
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
