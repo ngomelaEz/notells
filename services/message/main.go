@@ -18,6 +18,7 @@ import (
  "github.com/golang-jwt/jwt/v5"
  "github.com/gorilla/websocket"
  "github.com/livekit/protocol/auth"
+ "gorm.io/driver/postgres"
  "gorm.io/gorm"
 )
 
