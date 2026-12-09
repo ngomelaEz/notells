@@ -252,7 +252,7 @@ func (h *PostHandler) SetPostMusic(c *gin.Context) {
 				DurationSec: metadata.Duration,
 				StartSec:    input.StartSec,
 				EndSec:      input.EndSec,
-				Volume:      input.Volume,
+				Volume:      *input.Volume,
 			}
 		}
 
