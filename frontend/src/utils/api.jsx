@@ -3,7 +3,7 @@ import axios from "axios";
 export const SERVER_URL =
   import.meta.env.VITE_SERVER_URL || "http://localhost:8080";
 export const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:8080/api";
+  import.meta.env.VITE_API_URL || `${SERVER_URL.replace(/\/$/, "")}/api`;
 
 export const getApiErrorMessage = (error, fallback = "Something went wrong") => {
   return (
