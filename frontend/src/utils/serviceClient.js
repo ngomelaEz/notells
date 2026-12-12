@@ -26,7 +26,7 @@ export const createServiceClient = (baseURL) => {
         original._serviceAuthRetried = true;
         try {
           const refreshed = await axios.get(
-            `${SERVER_URL.replace(/\\/$/, "")}/api/auth/service-token`,
+            `${SERVER_URL.endsWith("/") ? SERVER_URL.slice(0, -1) : SERVER_URL}/api/auth/service-token`,
             { withCredentials: true }
           );
           const token = refreshed.data?.token;
