@@ -15,8 +15,17 @@ type Claims struct {
 }
 
 const tokenLifetime = 72 * time.Hour
+const serviceTokenLifetime = 15 * time.Minute
 
 func GenerateToken(userID uint, email, secret string) (string, error) {
+	return generateToken(userID, email, secret, tokenLifetime)
+}
+
+func GenerateServiceToken(userID uint, email, secret string) (string, error) {
+	return generateToken(userID, email, secret, serviceTokenLifetime)
+}
+
+func generateToken(userID uint, email, secret string, lifetime time.Duration) (string, error) {
 	if userID == 0 {
 		return "", errors.New("invalid user ID")
 	}
@@ -29,7 +38,7 @@ func GenerateToken(userID uint, email, secret string) (string, error) {
 		UserID: userID,
 		Email:  email,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(now.Add(tokenLifetime)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(lifetime)),
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),
 			Issuer:    "notell-api",

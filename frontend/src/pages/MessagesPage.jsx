@@ -141,9 +141,21 @@ export default function MessagesPage() {
       }
     };
 
-    const connect = () => {
+    const connect = async () => {
       if (cancelled) return;
-      const ws = new WebSocket(messageAPI.socketURL(selected.id));
+      let ws;
+      try {
+        const ticketResponse = await messageAPI.socketTicket(selected.id);
+        if (cancelled) return;
+        if (!ticketResponse?.ticket) throw new Error("Message socket ticket was not returned");
+        ws = new WebSocket(messageAPI.socketURL(selected.id, ticketResponse.ticket));
+      } catch {
+        if (cancelled) return;
+        setError("Message connection failed. Reconnecting…");
+        reconnectTimer = setTimeout(connect, 2000);
+        reconnectTimerRef.current = reconnectTimer;
+        return;
+      }
       wsRef.current = ws;
       ws.onopen = () => { reconnectAttemptRef.current = 0; setError(""); };
       ws.onmessage = (event) => {

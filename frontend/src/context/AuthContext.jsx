@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useCallback } from "rea
 import { useNavigate } from "react-router-dom";
 import API, { API_BASE_URL, getApiErrorMessage } from "../utils/api";
 import { paymentAPI } from "../services/payment/paymentApi";
+import { clearServiceToken, setServiceToken } from "../utils/serviceToken";
 
 const AuthContext = createContext(null);
 const FEED_CACHE_PREFIX = "notell:feed:v2:";
@@ -20,9 +21,19 @@ export function AuthProvider({ children }) {
       const response = await API.get("/auth/me");
       const currentUser = response.data?.data?.user || response.data?.user || response.data;
       if (!currentUser?.id) throw new Error("Invalid current-user response");
-      setUser(currentUser); setError(null); return currentUser;
+      setUser(currentUser);
+      try {
+        const serviceSession = await API.get("/auth/service-token");
+        if (!serviceSession.data?.token) throw new Error("Service token was not returned");
+        setServiceToken(serviceSession.data.token, serviceSession.data.expiresIn);
+        setError(null);
+      } catch (tokenError) {
+        clearServiceToken();
+        setError(getApiErrorMessage(tokenError, "Your account session is active, but service connections could not be initialized."));
+      }
+      return currentUser;
     } catch (err) {
-      if (err?.response?.status === 401) { clearFeedCache(); setUser(null); return null; }
+      if (err?.response?.status === 401) { clearFeedCache(); clearServiceToken(); setUser(null); return null; }
       setError(getApiErrorMessage(err, "Unable to verify your session.")); return null;
     } finally { setLoading(false); }
   }, []);
@@ -34,7 +45,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const handleSessionExpired = () => { clearFeedCache(); setUser(null); setError("Your session has expired. Please sign in again."); navigate("/auth", { replace: true }); };
+    const handleSessionExpired = () => { clearFeedCache(); clearServiceToken(); setUser(null); setError("Your session has expired. Please sign in again."); navigate("/auth", { replace: true }); };
     window.addEventListener("notell:session-expired", handleSessionExpired);
     return () => window.removeEventListener("notell:session-expired", handleSessionExpired);
   }, [navigate]);
@@ -95,7 +106,7 @@ export function AuthProvider({ children }) {
     catch (err) { const message = getApiErrorMessage(err, "Registration failed"); setError(message); throw new Error(message, { cause: err }); }
   };
 
-  const logout = async () => { try { await API.post("/auth/logout"); } catch (err) { setError(getApiErrorMessage(err, "Logout failed")); } finally { clearFeedCache(); setUser(null); navigate("/auth", { replace: true }); } };
+  const logout = async () => { try { await API.post("/auth/logout"); } catch (err) { setError(getApiErrorMessage(err, "Logout failed")); } finally { clearFeedCache(); clearServiceToken(); setUser(null); navigate("/auth", { replace: true }); } };
   const updateUser = useCallback((updatedFields) => setUser((prev) => prev ? { ...prev, ...updatedFields } : null), []);
 
   return <AuthContext.Provider value={{ user, authenticated: Boolean(user), loading, error, setError, login, register, loginWithGoogle, googleLoading, logout, fetchCurrentUser, updateUser }}>{children}</AuthContext.Provider>;

@@ -13,9 +13,11 @@ export const messageAPI = {
   createCall: async (id) => (await messageClient.post(`/v1/conversations/${id}/calls`)).data,
   callToken: async (id) => (await messageClient.post(`/v1/calls/${id}/token`)).data,
   endCall: async (id) => (await messageClient.post(`/v1/calls/${id}/end`)).data,
-  socketURL: (id) => {
+  socketTicket: async (id) => (await messageClient.post(`/v1/ws-ticket/${id}`)).data,
+  socketURL: (id, ticket) => {
     const url = new URL(`${baseURL}/v1/ws/${id}`);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    url.searchParams.set("ticket", ticket);
     return url.toString();
   },
 };
