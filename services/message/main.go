@@ -38,6 +38,7 @@ type WebSocketTicket struct {
  UserID string `gorm:"size:128;not null"`
  ExpiresAt time.Time `gorm:"not null;index"`
 }
+func (WebSocketTicket) TableName() string { return "message_ws_tickets" }
 func newID()(string,error){b:=make([]byte,16);if _,e:=rand.Read(b);e!=nil{return "",e};return hex.EncodeToString(b),nil}
 type messageJWTClaims struct { UserID uint `json:"userId"`; Email string `json:"email"`; jwt.RegisteredClaims }
 func userIDFromJWT(c *gin.Context,secret string)(string,bool){token:="";if h:=strings.TrimSpace(c.GetHeader("Authorization"));h!=""{parts:=strings.Fields(h);if len(parts)!=2||!strings.EqualFold(parts[0],"Bearer")||parts[1]==""{return "",false};token=parts[1]};if token==""{token,_=c.Cookie("auth_token")};if token==""{return "",false};p,e:=jwt.ParseWithClaims(token,&messageJWTClaims{},func(t *jwt.Token)(any,error){if t.Method != jwt.SigningMethodHS256{return nil,errors.New("unexpected signing method")};return []byte(secret),nil},jwt.WithIssuer("notell-api"));if e!=nil||!p.Valid{return "",false};claims,ok:=p.Claims.(*messageJWTClaims);if !ok||claims.UserID==0{return "",false};if claims.Subject!=strconv.FormatUint(uint64(claims.UserID),10){return "",false};return strconv.FormatUint(uint64(claims.UserID),10),true}
