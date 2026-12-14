@@ -1,13 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { postsAPI } from "../services/post/postsApi";
+import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../utils/api";
 
 const FEED_CACHE_PREFIX = "notell:feed:v2:";
 const FEED_CACHE_TTL = 5 * 60 * 1000;
 
-const readFeedCache = (category) => {
+const readFeedCache = (cacheKey) => {
   try {
-    const raw = sessionStorage.getItem(`${FEED_CACHE_PREFIX}${category}`);
+    const raw = sessionStorage.getItem(`${FEED_CACHE_PREFIX}${cacheKey}`);
     if (!raw) return null;
     const cached = JSON.parse(raw);
     if (!cached?.timestamp || Date.now() - cached.timestamp > FEED_CACHE_TTL || !Array.isArray(cached.posts)) return null;
@@ -17,7 +18,7 @@ const readFeedCache = (category) => {
   }
 };
 
-const writeFeedCache = (category, posts, pagination) => {
+const writeFeedCache = (cacheKey, posts, pagination) => {
   try {
     sessionStorage.setItem(`${FEED_CACHE_PREFIX}${category}`, JSON.stringify({ timestamp: Date.now(), posts, pagination }));
   } catch {
@@ -26,7 +27,9 @@ const writeFeedCache = (category, posts, pagination) => {
 };
 
 export const usePosts = (page = 1, limit = 20, category = "all") => {
-  const cached = readFeedCache(category);
+  const { user } = useAuth();
+  const cacheKey = `${user?.id ?? "anonymous"}:${category}`;
+  const cached = readFeedCache(cacheKey);
   const hasContentRef = useRef(Boolean(cached?.posts?.length));
   const requestIdRef = useRef(0);
   const loadingMoreRef = useRef(false);
@@ -57,7 +60,7 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
       hasContentRef.current = nextPosts.length > 0;
       setCurrentPage(pagination.page ?? page);
       setHasMore(pagination.hasMore ?? false);
-      writeFeedCache(category, nextPosts, pagination);
+      writeFeedCache(cacheKey, nextPosts, pagination);
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
       setError(getApiErrorMessage(err, "Failed to fetch posts"));
@@ -83,7 +86,7 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
         const existingIds = new Set(current.map((post) => post.postId));
         const uniquePosts = incomingPosts.filter((post) => !existingIds.has(post.postId));
         const merged = [...current, ...uniquePosts];
-        writeFeedCache(category, merged, response.pagination || { page: nextPage, hasMore: false, feedAt: feedAtRef.current });
+        writeFeedCache(cacheKey, merged, response.pagination || { page: nextPage, hasMore: false, feedAt: feedAtRef.current });
         return merged;
       });
       feedAtRef.current = response.pagination?.feedAt || feedAtRef.current;
@@ -103,10 +106,10 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
   const removePost = useCallback((postId) => {
     setPosts((current) => {
       const next = current.filter((post) => post.postId !== postId);
-      writeFeedCache(category, next, { page: currentPage, hasMore, feedAt: feedAtRef.current });
+      writeFeedCache(cacheKey, next, { page: currentPage, hasMore, feedAt: feedAtRef.current });
       return next;
     });
-  }, [category, currentPage, hasMore]);
+  }, [cacheKey, currentPage, hasMore]);
 
   useEffect(() => {
     requestIdRef.current += 1;
