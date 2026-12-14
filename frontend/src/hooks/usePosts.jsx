@@ -42,16 +42,21 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
   const [error, setError] = useState(null);
   const [loadMoreError, setLoadMoreError] = useState(null);
 
-  const fetchPosts = useCallback(async () => {
+  const fetchPosts = useCallback(async (resetSnapshot = false) => {
     const requestId = ++requestIdRef.current;
     loadingMoreRef.current = false;
     setLoadingMore(false);
-    const feedAt = feedAtRef.current;
+    if (resetSnapshot) {
+      feedAtRef.current = null;
+      setCurrentPage(page);
+      setHasMore(true);
+    }
+    const feedAt = resetSnapshot ? null : feedAtRef.current;
     setLoading(!hasContentRef.current);
     setError(null);
     setLoadMoreError(null);
     try {
-      const response = await postsAPI.getFeed(page, limit, category, feedAt);
+      const response = await postsAPI.getFeed(resetSnapshot ? page : page, limit, category, feedAt);
       if (requestId !== requestIdRef.current) return;
       const nextPosts = Array.isArray(response.data) ? response.data : [];
       const pagination = response.pagination || {};
@@ -129,7 +134,9 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
     fetchPosts();
   }, [fetchPosts]);
 
-  return { posts, loading, loadingMore, hasMore, error, loadMoreError, refetch: fetchPosts, loadMore, removePost };
+  const refresh = useCallback(() => fetchPosts(true), [fetchPosts]);
+
+  return { posts, loading, loadingMore, hasMore, error, loadMoreError, refetch: fetchPosts, refresh, loadMore, removePost };
 };
 
 export const usePostActions = () => {
