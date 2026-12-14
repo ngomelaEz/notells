@@ -24,7 +24,10 @@ func Transition(current, next string) error {
 	case StatusPending:
 		if next == StatusProcessing || next == StatusFailed { return nil }
 	case StatusProcessing:
-		if next == StatusReady || next == StatusCompleted || next == StatusFailed || next == StatusPending { return nil }
+		// Processing may be requested again by the processor after the worker
+		// has already claimed the job and moved its metadata into this state.
+		// Treat that repeated transition as idempotent.
+		if next == StatusProcessing || next == StatusReady || next == StatusCompleted || next == StatusFailed || next == StatusPending { return nil }
 	case StatusReady:
 		if next == StatusReady || next == StatusCompleted { return nil }
 	case StatusCompleted:
