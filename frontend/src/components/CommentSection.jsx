@@ -40,10 +40,11 @@ const CommentSkeleton = () => (
 const CommentItem = ({ comment, onReply }) => {
   const user = comment?.user ?? {};
   const avatar = getFileUrl(user.profilePicture);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   return (
     <div className="group flex gap-2.5">
       <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-neutral-800 bg-neutral-900 text-center text-xs font-semibold leading-8 text-neutral-300">
-        {avatar ? <img src={avatar} alt={`${user.username ?? "User"} avatar`} className="h-full w-full object-cover" /> : (user.username ?? "U").charAt(0).toUpperCase()}
+        {avatar && !avatarFailed ? <img src={avatar} alt={`${user.username ?? "User"} avatar`} onError={() => setAvatarFailed(true)} className="h-full w-full object-cover" /> : (user.username ?? "U").charAt(0).toUpperCase()}
       </div>
       <div className="min-w-0 flex-1">
         <div className="rounded-2xl border border-neutral-900/80 bg-neutral-900/75 px-3 py-2.5 transition-colors group-hover:border-neutral-800 group-hover:bg-neutral-900">
@@ -119,15 +120,15 @@ export default function CommentSection({ postId, onCommentCountChange }) {
 
       {replyTo && <div className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-[11px] text-neutral-500"><span>Replying to <span className="font-semibold text-neutral-200">@{replyTo.user?.username ?? "user"}</span></span><button type="button" onClick={cancelReply} aria-label="Cancel reply" className="text-neutral-600 hover:text-neutral-200"><X size={14} /></button></div>}
 
-      <form onSubmit={submitComment} className="flex items-end gap-2 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-1.5 pl-3 transition-colors focus-within:border-neutral-700 focus-within:bg-neutral-900">
-        <input ref={inputRef} value={content} onChange={(event) => setContent(event.target.value)} maxLength={2000} placeholder={replyTo ? "Write a reply..." : "Add a comment..."} aria-label={replyTo ? "Write a reply" : "Add a comment"} className="min-w-0 flex-1 bg-transparent py-2 text-sm text-neutral-100 outline-none placeholder:text-neutral-600" />
+      <form onSubmit={submitComment} className="flex items-end gap-2 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-1.5 pl-3 shadow-inner shadow-black/10 transition-colors focus-within:border-neutral-600 focus-within:bg-neutral-900">
+        <input ref={inputRef} value={content} onChange={(event) => setContent(event.target.value)} maxLength={2000} autoComplete="off" enterKeyHint="send" placeholder={replyTo ? "Write a reply..." : "Add a comment..."} aria-label={replyTo ? "Write a reply" : "Add a comment"} className="min-w-0 flex-1 bg-transparent py-2 text-sm text-neutral-100 outline-none placeholder:text-neutral-600" />
         <button type="submit" disabled={!content.trim() || submitting} aria-label="Send comment" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-950 transition-all hover:bg-white active:scale-90 disabled:cursor-not-allowed disabled:opacity-30">
           {submitting ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
         </button>
       </form>
-      <div className="mt-1 px-1 text-right text-[9px] text-neutral-700">{content.length}/2000</div>
+      <div className="mt-1 px-1 text-right text-[10px] tabular-nums text-neutral-600" aria-live="polite">{content.length} / 2000</div>
 
-      {error && <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-red-950/70 bg-red-950/20 px-3 py-2 text-xs text-red-400"><span>{error}</span><button type="button" onClick={loadComments} className="shrink-0 font-semibold text-neutral-300 hover:text-white">Retry</button></div>}
+      {error && <div role="alert" className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-red-950/70 bg-red-950/20 px-3 py-2 text-xs text-red-400"><span>{error}</span><button type="button" onClick={loadComments} className="shrink-0 font-semibold text-neutral-300 hover:text-white">Retry</button></div>}
 
       <div className="mt-4 max-h-[30rem] space-y-3 overflow-y-auto pr-1 no-scrollbar">
         {loading ? <div className="space-y-3 py-2"><CommentSkeleton /><CommentSkeleton /></div> : comments.length === 0 ? (
