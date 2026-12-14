@@ -14,9 +14,9 @@ function loadLiveKit() {
     script.src = LIVEKIT_CDN;
     script.async = true;
     script.onload = () => (window.LivekitClient ? resolve(window.LivekitClient) : reject(new Error("LiveKit SDK failed to initialize")));
-    script.onerror = () => reject(new Error("Unable to load the LiveKit client"));
+    script.onerror = () => { sdkPromise = null; script.remove(); reject(new Error("Unable to load the LiveKit client")); };
     document.head.appendChild(script);
-  });
+  }).catch((error) => { sdkPromise = null; throw error; });
   return sdkPromise;
 }
 
@@ -28,6 +28,9 @@ export default function LiveStreamViewer({ channelId }) {
   const videoRef = useRef(null);
   const roomRef = useRef(null);
   const tracksRef = useRef(new Set());
+  const mutedRef = useRef(muted);
+
+  useEffect(() => { mutedRef.current = muted; }, [muted]);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.muted = muted;
@@ -69,7 +72,7 @@ export default function LiveStreamViewer({ channelId }) {
           if (!videoRef.current || track.kind !== sdk.Track.Kind.Video && track.kind !== sdk.Track.Kind.Audio) return;
           track.attach(videoRef.current);
           tracksRef.current.add(track);
-          if (track.kind === sdk.Track.Kind.Audio) videoRef.current.muted = muted;
+          if (track.kind === sdk.Track.Kind.Audio) videoRef.current.muted = mutedRef.current;
         });
         room.on(sdk.RoomEvent.TrackUnsubscribed, (track) => {
           try { track.detach(videoRef.current); } catch { /* already detached */ }
