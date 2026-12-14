@@ -20,7 +20,7 @@ const readFeedCache = (cacheKey) => {
 
 const writeFeedCache = (cacheKey, posts, pagination) => {
   try {
-    sessionStorage.setItem(`${FEED_CACHE_PREFIX}${category}`, JSON.stringify({ timestamp: Date.now(), posts, pagination }));
+    sessionStorage.setItem(`${FEED_CACHE_PREFIX}${cacheKey}`, JSON.stringify({ timestamp: Date.now(), posts, pagination }));
   } catch {
     // Storage can be unavailable/full; the network path still works normally.
   }
