@@ -68,7 +68,7 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
     } finally {
       if (requestId === requestIdRef.current) setLoading(false);
     }
-  }, [category, limit, page]);
+  }, [cacheKey, category, limit, page]);
 
   const loadMore = useCallback(async () => {
     if (loading || loadingMore || loadingMoreRef.current || !hasMore) return;
@@ -101,7 +101,7 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
         setLoadingMore(false);
       }
     }
-  }, [category, currentPage, hasMore, limit, loading, loadingMore]);
+  }, [cacheKey, category, currentPage, hasMore, limit, loading, loadingMore]);
 
   const removePost = useCallback((postId) => {
     setPosts((current) => {
@@ -123,7 +123,7 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
     setHasMore(cached?.pagination?.hasMore ?? true);
     setError(null);
     setLoadMoreError(null);
-  }, [category]);
+  }, [cacheKey]);
 
   useEffect(() => {
     fetchPosts();
