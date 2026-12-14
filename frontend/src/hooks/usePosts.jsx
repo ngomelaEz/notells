@@ -29,6 +29,7 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
   const cached = readFeedCache(category);
   const hasContentRef = useRef(Boolean(cached?.posts?.length));
   const requestIdRef = useRef(0);
+  const loadingMoreRef = useRef(false);
   const feedAtRef = useRef(cached?.pagination?.feedAt || null);
   const [posts, setPosts] = useState(cached?.posts || []);
   const [loading, setLoading] = useState(!cached?.posts?.length);
@@ -40,6 +41,8 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
 
   const fetchPosts = useCallback(async () => {
     const requestId = ++requestIdRef.current;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
     const feedAt = feedAtRef.current;
     setLoading(!hasContentRef.current);
     setError(null);
@@ -65,7 +68,8 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
   }, [category, limit, page]);
 
   const loadMore = useCallback(async () => {
-    if (loading || loadingMore || !hasMore) return;
+    if (loading || loadingMore || loadingMoreRef.current || !hasMore) return;
+    loadingMoreRef.current = true;
     const requestId = requestIdRef.current;
     setLoadingMore(true);
     setLoadMoreError(null);
@@ -89,7 +93,10 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
       if (requestId !== requestIdRef.current) return;
       setLoadMoreError(getApiErrorMessage(err, "Failed to load more posts"));
     } finally {
-      if (requestId === requestIdRef.current) setLoadingMore(false);
+      if (requestId === requestIdRef.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
     }
   }, [category, currentPage, hasMore, limit, loading, loadingMore]);
 
@@ -103,6 +110,7 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
 
   useEffect(() => {
     requestIdRef.current += 1;
+    loadingMoreRef.current = false;
     hasContentRef.current = Boolean(cached?.posts?.length);
     feedAtRef.current = cached?.pagination?.feedAt || null;
     setPosts(cached?.posts || []);
