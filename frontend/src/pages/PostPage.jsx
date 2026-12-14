@@ -48,9 +48,32 @@ const FeedCategories = ({ category, onChange }) => (
 
 const Posts = () => {
   const [category, setCategory] = useState("all");
-  const { posts, loading, loadingMore, hasMore, error, loadMoreError, refetch, loadMore, removePost } = usePosts(1, 20, category);
+  const { posts, loading, loadingMore, hasMore, error, loadMoreError, refetch, refresh, loadMore, removePost } = usePosts(1, 20, category);
   const scrollContainerRef = useRef(null);
   const loadMoreRef = useRef(null);
+  const touchStartYRef = useRef(null);
+  const refreshingRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleTouchStart = (event) => {
+    const container = scrollContainerRef.current;
+    touchStartYRef.current = container?.scrollTop <= 0 ? event.touches[0]?.clientY ?? null : null;
+  };
+
+  const handleTouchEnd = async (event) => {
+    const startY = touchStartYRef.current;
+    touchStartYRef.current = null;
+    const endY = event.changedTouches[0]?.clientY;
+    if (startY == null || endY == null || endY - startY < 72 || refreshingRef.current || loading || loadingMore) return;
+    refreshingRef.current = true;
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      refreshingRef.current = false;
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     const sentinel = loadMoreRef.current;
@@ -64,9 +87,10 @@ const Posts = () => {
   return (
     <div className="flex h-[calc(100dvh-5rem)] w-full overflow-hidden bg-neutral-950 text-neutral-100 md:h-screen">
       <main className="mx-auto flex h-full w-full min-w-0 max-w-6xl flex-col border-x border-neutral-900/80">
-        <section ref={scrollContainerRef} className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <section ref={scrollContainerRef} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <Headerposts />
           <FeedCategories category={category} onChange={setCategory} />
+          {refreshing && <div className="sticky top-0 z-40 flex h-10 items-center justify-center gap-2 border-b border-neutral-900 bg-neutral-950/95 text-xs font-medium text-neutral-400 backdrop-blur"><Loader2 size={14} className="animate-spin" /> Refreshing feed...</div>}
           <div className="relative mx-auto w-full max-w-3xl">
             {loading && posts.length > 0 && <div className="pointer-events-none sticky top-0 z-20 h-0.5 overflow-hidden bg-neutral-900"><div className="h-full w-1/3 animate-pulse bg-neutral-500" /></div>}
             {!loading && !error && posts.length > 0 && <div className="flex items-center justify-between px-4 pb-2 pt-5 sm:px-6 sm:pt-6"><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-600">{FEED_CATEGORIES.find((item) => item.id === category)?.label} feed</span><span className="hidden text-[10px] font-medium text-neutral-700 sm:block">Latest posts</span></div>}
