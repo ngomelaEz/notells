@@ -69,7 +69,7 @@ func startSharedHub(cfg Config,h *hub)error{
    if err:=json.Unmarshal([]byte(msg.Payload),&event);err!=nil{log.Printf("invalid shared message event: %v",err);continue}
    conv,ok:=event["conversationId"].(string);if !ok||conv==""{log.Printf("shared message event missing conversationId");continue}
    delete(event,"conversationId")
-   h.publish(conv,event)
+   h.broadcast(conv,event)
   }
   log.Printf("shared realtime subscription stopped")
  }()
