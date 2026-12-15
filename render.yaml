@@ -90,7 +90,7 @@ services:
       - key: MUSIC_TRENDS_STORE
         value: postgres
       - key: MUSIC_RIGHTS_SYNC_ENABLED
-        value: "true"
+        value: "false"
       - key: MUSIC_EVENT_INGEST_KEY
         sync: false
       - key: MUSIC_MASSIVE_CONSUMER_KEY
