@@ -33,6 +33,7 @@ export default function MessagesPage() {
   const [conversations, setConversations] = useState([]);
   const [selected, setSelected] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [typingUsers, setTypingUsers] = useState([]);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [body, setBody] = useState("");
@@ -44,6 +45,9 @@ export default function MessagesPage() {
   const [cameraOff, setCameraOff] = useState(false);
   const [creating, setCreating] = useState(false);
   const wsRef = useRef(null);
+  const typingTimersRef = useRef(new Map());
+  const typingStopTimerRef = useRef(null);
+  const isTypingRef = useRef(false);
   const callRef = useRef(null);
   const reconnectTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
@@ -179,6 +183,22 @@ export default function MessagesPage() {
             setMessages((current) => current.map((m) => m.clientId === data.clientId ? { ...m, status: "failed", error: data.error || "Message was not sent" } : m));
             setError(data.error || "Message was not sent. Please retry.");
           }
+          if (data.type === "typing" && String(data.userId) !== String(user?.id)) {
+            const typingUserId = String(data.userId);
+            const timers = typingTimersRef.current;
+            if (data.typing) {
+              setTypingUsers((current) => current.includes(typingUserId) ? current : [...current, typingUserId]);
+              clearTimeout(timers.get(typingUserId));
+              timers.set(typingUserId, setTimeout(() => {
+                setTypingUsers((current) => current.filter((id) => id !== typingUserId));
+                timers.delete(typingUserId);
+              }, Math.max(1000, Number(data.expiresInMs) || 4000)));
+            } else {
+              clearTimeout(timers.get(typingUserId));
+              timers.delete(typingUserId);
+              setTypingUsers((current) => current.filter((id) => id !== typingUserId));
+            }
+          }
           if (data.type === "read" && data.messageId) {
             setMessages((current) => current.map((m) => m.id === data.messageId ? { ...m, readAt: data.readAt, readBy: data.userId } : m));
           }
@@ -203,6 +223,7 @@ export default function MessagesPage() {
       };
       ws.onerror = () => setError("Message connection failed. Reconnecting…");
       ws.onclose = () => {
+        isTypingRef.current = false;
         if (cancelled) return;
         if (wsRef.current === ws) wsRef.current = null;
         const attempt = reconnectAttemptRef.current++;
@@ -220,6 +241,11 @@ export default function MessagesPage() {
 
     return () => {
       cancelled = true;
+      isTypingRef.current = false;
+      clearTimeout(typingStopTimerRef.current);
+      typingTimersRef.current.forEach((timer) => clearTimeout(timer));
+      typingTimersRef.current.clear();
+      setTypingUsers([]);
       clearTimeout(reconnectTimer);
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
@@ -269,6 +295,27 @@ export default function MessagesPage() {
       preserveScrollRef.current = null;
     });
   }, [messages]);
+
+  const handleBodyChange = (value) => {
+    setBody(value);
+    const socket = wsRef.current;
+    if (!selected || !socket || socket.readyState !== WebSocket.OPEN) return;
+    try {
+      if (!isTypingRef.current) {
+        socket.send(JSON.stringify({ type: "typing" }));
+        isTypingRef.current = true;
+      }
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = setTimeout(() => {
+        if (wsRef.current?.readyState === WebSocket.OPEN) {
+          wsRef.current.send(JSON.stringify({ type: "stop_typing" }));
+        }
+        isTypingRef.current = false;
+      }, 1200);
+    } catch {
+      isTypingRef.current = false;
+    }
+  };
 
   const retryMessage = (message) => {
     const socket = wsRef.current;
@@ -431,11 +478,11 @@ export default function MessagesPage() {
 
       <main className={`flex min-w-0 flex-1 flex-col ${selected ? "flex" : "hidden md:flex"}`}>
         {selected ? <><header className="flex items-center justify-between border-b border-neutral-800 p-4">
-          <div className="flex items-center gap-3"><button type="button" onClick={() => setSelected(null)} className="text-neutral-500 md:hidden">←</button><div><h2 className="font-black">{selected.title || "Conversation"}</h2><p className="text-[10px] text-neutral-600">{selected.type === "GROUP" ? "Group chat" : "Direct message"}{selected.unreadCount > 0 ? ` · ${selected.unreadCount} unread` : ""}</p></div></div>
+          <div className="flex items-center gap-3"><button type="button" onClick={() => setSelected(null)} className="text-neutral-500 md:hidden">←</button><div><h2 className="font-black">{selected.title || "Conversation"}</h2><p className="text-[10px] text-neutral-600">{typingUsers.length ? (typingUsers.length === 1 ? "Someone is typing…" : `${typingUsers.length} people are typing…`) : (selected.type === "GROUP" ? "Group chat" : "Direct message")}{selected.unreadCount > 0 ? ` · ${selected.unreadCount} unread` : ""}</p></div></div>
           <button type="button" onClick={() => void startCall()} className="rounded-xl border border-neutral-800 p-2 text-neutral-400 hover:text-white" title="Start video call"><Video size={18}/></button>
         </header>
         <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4">{hasMore && <button type="button" onClick={() => void loadOlder()} disabled={loadingMore} className="mx-auto mb-3 block rounded-xl border border-neutral-800 px-3 py-2 text-[10px] font-bold text-neutral-500 disabled:opacity-40">{loadingMore ? "Loading…" : "Load older messages"}</button>}<div className="mx-auto max-w-2xl space-y-2">{messages.map((m) => <div key={m.id} className={`flex ${String(m.senderId) === String(user?.id) ? "justify-end" : "justify-start"}`}><div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm ${String(m.senderId) === String(user?.id) ? "bg-neutral-100 text-neutral-950" : "bg-neutral-900 text-neutral-200"}`}><p className="whitespace-pre-wrap break-words">{m.body}</p>{m.status === "sending" && <p className="mt-1 text-[10px] opacity-50">Sending…</p>}{m.status === "failed" && <button type="button" onClick={() => retryMessage(m)} className="mt-1 block text-[10px] font-bold text-red-600 underline">Not sent · Retry</button>}</div></div>)}</div></div>
-        <form onSubmit={(e) => { e.preventDefault(); send(); }} className="border-t border-neutral-800 p-3"><div className="mx-auto flex max-w-2xl items-center gap-2"><input value={body} onChange={(e) => setBody(e.target.value)} placeholder="Message your connection…" className="min-w-0 flex-1 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm outline-none placeholder:text-neutral-600 focus:border-neutral-600"/><button type="submit" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-950 hover:bg-white"><Send size={17}/></button></div></form>
+        <form onSubmit={(e) => { e.preventDefault(); send(); }} className="border-t border-neutral-800 p-3"><div className="mx-auto flex max-w-2xl items-center gap-2"><input value={body} onChange={(e) => handleBodyChange(e.target.value)} placeholder="Message your connection…" className="min-w-0 flex-1 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm outline-none placeholder:text-neutral-600 focus:border-neutral-600"/><button type="submit" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-950 hover:bg-white"><Send size={17}/></button></div></form>
         </> : <div className="hidden flex-1 flex-col items-center justify-center text-center md:flex"><MessageCircle size={42} className="text-neutral-700"/><h2 className="mt-4 text-lg font-black">Your messages</h2><p className="mt-1 max-w-sm text-xs leading-5 text-neutral-600">Choose someone you follow or who follows you to chat, create a group, or start a video meeting.</p></div>}
       </main>
     </div>
