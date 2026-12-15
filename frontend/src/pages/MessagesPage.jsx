@@ -52,6 +52,7 @@ export default function MessagesPage() {
   const reconnectTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
   const messagesContainerRef = useRef(null);
+  const lastMessageCursorRef = useRef(null);
   const preserveScrollRef = useRef(null);
   const callRoomRef = useRef(null);
   const callSdkRef = useRef(null);
@@ -117,6 +118,7 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!selected) return;
     setMessages([]);
+    lastMessageCursorRef.current = null;
     setHasMore(false);
     setTypingUsers([]);
     setBody("");
@@ -124,6 +126,16 @@ export default function MessagesPage() {
     let reconnectTimer;
 
     const mergeMessages = (incoming) => {
+      incoming.forEach((message) => {
+        if (!message?.id || String(message.id).startsWith("pending-")) return;
+        const next = { id: message.id, createdAt: message.createdAt };
+        const current = lastMessageCursorRef.current;
+        const nextTime = new Date(next.createdAt || 0).getTime();
+        const currentTime = current ? new Date(current.createdAt || 0).getTime() : -1;
+        if (!current || nextTime > currentTime || (nextTime === currentTime && String(next.id) > String(current.id))) {
+          lastMessageCursorRef.current = next;
+        }
+      });
       setMessages((current) => {
         const byId = new Map(current.map((m) => [m.id, m]));
         incoming.forEach((m) => {
@@ -150,9 +162,36 @@ export default function MessagesPage() {
       const lastIncoming = [...history].reverse().find((m) => String(m.senderId) !== String(user?.id));
       if (lastIncoming) {
         try {
+          await messageAPI.markDeliveredThrough(selected.id, lastIncoming.id);
           await messageAPI.markReadThrough(selected.id, lastIncoming.id);
           setConversations((current) => current.map((item) => item.id === selected.id ? { ...item, unreadCount: 0 } : item));
         } catch {}
+      }
+    };
+
+    const syncMissedMessages = async () => {
+      let cursor = lastMessageCursorRef.current?.id;
+      if (!cursor) {
+        await syncHistory();
+        cursor = lastMessageCursorRef.current?.id;
+      }
+      if (!cursor || cancelled) return;
+      for (let page = 0; page < 20 && !cancelled; page += 1) {
+        const result = await messageAPI.historyAfter(selected.id, 100, cursor);
+        if (cancelled) return;
+        const missed = result?.messages || [];
+        if (!missed.length) break;
+        mergeMessages(missed);
+        cursor = result.nextAfter || missed[missed.length - 1].id;
+        const lastIncoming = [...missed].reverse().find((m) => String(m.senderId) !== String(user?.id));
+        if (lastIncoming) {
+          try {
+            await messageAPI.markDeliveredThrough(selected.id, lastIncoming.id);
+            await messageAPI.markReadThrough(selected.id, lastIncoming.id);
+            setConversations((current) => current.map((item) => item.id === selected.id ? { ...item, unreadCount: 0 } : item));
+          } catch {}
+        }
+        if (!result.hasMore) break;
       }
     };
 
@@ -172,13 +211,14 @@ export default function MessagesPage() {
         return;
       }
       wsRef.current = ws;
-      ws.onopen = () => { reconnectAttemptRef.current = 0; setError(""); };
+      ws.onopen = () => { reconnectAttemptRef.current = 0; setError(""); void syncMissedMessages().catch(() => setError("Some missed messages could not be synchronized. Reconnecting…")); };
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
           if ((data.type === "message" || data.type === "message_ack") && data.message) {
             mergeMessages([data.message]);
             if (String(data.message.senderId) !== String(user?.id)) {
+              void messageAPI.markDeliveredThrough(selected.id, data.message.id).catch(() => {});
               void messageAPI.markReadThrough(selected.id, data.message.id).catch(() => {});
               setConversations((current) => current.map((item) => item.id === selected.id ? { ...item, updatedAt: data.message.createdAt, unreadCount: 0 } : item));
             }
@@ -202,6 +242,18 @@ export default function MessagesPage() {
               timers.delete(typingUserId);
               setTypingUsers((current) => current.filter((id) => id !== typingUserId));
             }
+          }
+          if (data.type === "delivered_through" && data.messageId) {
+            setMessages((current) => {
+              const target = current.find((m) => m.id === data.messageId);
+              if (!target) return current;
+              const cutoff = new Date(target.createdAt).getTime();
+              return current.map((m) => {
+                const sentByMe = String(m.senderId) === String(user?.id);
+                const atOrBeforeTarget = new Date(m.createdAt).getTime() <= cutoff;
+                return sentByMe && atOrBeforeTarget ? { ...m, deliveredAt: data.deliveredAt, deliveredBy: data.userId } : m;
+              });
+            });
           }
           if (data.type === "read" && data.messageId) {
             setMessages((current) => current.map((m) => m.id === data.messageId ? { ...m, readAt: data.readAt, readBy: data.userId } : m));
@@ -233,7 +285,7 @@ export default function MessagesPage() {
         const attempt = reconnectAttemptRef.current++;
         const delay = Math.min(30000, 1000 * (2 ** Math.min(attempt, 5)));
         reconnectTimer = setTimeout(async () => {
-          try { await syncHistory(); } catch {}
+          try { await syncMissedMessages(); } catch {}
           connect();
         }, delay);
         reconnectTimerRef.current = reconnectTimer;
@@ -485,7 +537,7 @@ export default function MessagesPage() {
           <div className="flex items-center gap-3"><button type="button" onClick={() => setSelected(null)} className="text-neutral-500 md:hidden">←</button><div><h2 className="font-black">{selected.title || "Conversation"}</h2><p className="text-[10px] text-neutral-600">{typingUsers.length ? (typingUsers.length === 1 ? "Someone is typing…" : `${typingUsers.length} people are typing…`) : (selected.type === "GROUP" ? "Group chat" : "Direct message")}{selected.unreadCount > 0 ? ` · ${selected.unreadCount} unread` : ""}</p></div></div>
           <button type="button" onClick={() => void startCall()} className="rounded-xl border border-neutral-800 p-2 text-neutral-400 hover:text-white" title="Start video call"><Video size={18}/></button>
         </header>
-        <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4">{hasMore && <button type="button" onClick={() => void loadOlder()} disabled={loadingMore} className="mx-auto mb-3 block rounded-xl border border-neutral-800 px-3 py-2 text-[10px] font-bold text-neutral-500 disabled:opacity-40">{loadingMore ? "Loading…" : "Load older messages"}</button>}<div className="mx-auto max-w-2xl space-y-2">{messages.map((m) => <div key={m.id} className={`flex ${String(m.senderId) === String(user?.id) ? "justify-end" : "justify-start"}`}><div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm ${String(m.senderId) === String(user?.id) ? "bg-neutral-100 text-neutral-950" : "bg-neutral-900 text-neutral-200"}`}><p className="whitespace-pre-wrap break-words">{m.body}</p>{m.status === "sending" && <p className="mt-1 text-[10px] opacity-50">Sending…</p>}{m.status === "failed" && <button type="button" onClick={() => retryMessage(m)} className="mt-1 block text-[10px] font-bold text-red-600 underline">Not sent · Retry</button>}{m.readAt && selected.type === "DIRECT" && String(m.senderId) === String(user?.id) && <p className="mt-1 text-right text-[10px] opacity-50">Seen</p>}</div></div>)}</div></div>
+        <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4">{hasMore && <button type="button" onClick={() => void loadOlder()} disabled={loadingMore} className="mx-auto mb-3 block rounded-xl border border-neutral-800 px-3 py-2 text-[10px] font-bold text-neutral-500 disabled:opacity-40">{loadingMore ? "Loading…" : "Load older messages"}</button>}<div className="mx-auto max-w-2xl space-y-2">{messages.map((m) => <div key={m.id} className={`flex ${String(m.senderId) === String(user?.id) ? "justify-end" : "justify-start"}`}><div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm ${String(m.senderId) === String(user?.id) ? "bg-neutral-100 text-neutral-950" : "bg-neutral-900 text-neutral-200"}`}><p className="whitespace-pre-wrap break-words">{m.body}</p>{m.status === "sending" && <p className="mt-1 text-[10px] opacity-50">Sending…</p>}{m.status === "failed" && <button type="button" onClick={() => retryMessage(m)} className="mt-1 block text-[10px] font-bold text-red-600 underline">Not sent · Retry</button>}{m.readAt && selected.type === "DIRECT" && String(m.senderId) === String(user?.id) ? <p className="mt-1 text-right text-[10px] opacity-50">Seen</p> : m.deliveredAt && selected.type === "DIRECT" && String(m.senderId) === String(user?.id) ? <p className="mt-1 text-right text-[10px] opacity-50">Delivered</p> : null}</div></div>)}</div></div>
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="border-t border-neutral-800 p-3"><div className="mx-auto flex max-w-2xl items-center gap-2"><input value={body} onChange={(e) => handleBodyChange(e.target.value)} placeholder="Message your connection…" className="min-w-0 flex-1 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm outline-none placeholder:text-neutral-600 focus:border-neutral-600"/><button type="submit" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-950 hover:bg-white"><Send size={17}/></button></div></form>
         </> : <div className="hidden flex-1 flex-col items-center justify-center text-center md:flex"><MessageCircle size={42} className="text-neutral-700"/><h2 className="mt-4 text-lg font-black">Your messages</h2><p className="mt-1 max-w-sm text-xs leading-5 text-neutral-600">Choose someone you follow or who follows you to chat, create a group, or start a video meeting.</p></div>}
       </main>
