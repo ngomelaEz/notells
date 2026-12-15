@@ -53,13 +53,24 @@ POST /v1/conversations/:id/calls
 POST /v1/calls/:id/token
 ```
 
-WebSocket messages:
+WebSocket client messages:
 
 ```json
 {"type":"message","body":"hello","clientId":"local-id"}
 {"type":"typing"}
 {"type":"stop_typing"}
 {"type":"read","messageId":"..."}
+```
+
+After a message is committed to PostgreSQL, the sender receives a `message_ack`
+event containing the persisted message and its `clientId`. Other connected
+conversation members receive the `message` event. A client should treat the
+acknowledgement as confirmation of persistence, not proof that every recipient
+device has displayed the message. Reuse the same `clientId` when retrying a
+send so the unique idempotency constraint can prevent duplicate records.
+
+```json
+{"type":"message_ack","clientId":"local-id","message":{"id":"...","clientId":"local-id"}}
 ```
 
 The service is independently deployable and must not import Notell backend packages or share its database schema with the core application.
