@@ -81,13 +81,16 @@ services:
           envVarKey: RENDER_EXTERNAL_URL
       - key: MUSIC_PROVIDER
         value: 7digital
-      # External PostgreSQL (Neon). Enter the pooled connection string in Render.
       - key: MUSIC_DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: notell-test-db
+          property: connectionString
+      - key: MUSIC_DATABASE_SCHEMA
+        value: music
       - key: MUSIC_TRENDS_STORE
         value: postgres
       - key: MUSIC_RIGHTS_SYNC_ENABLED
-        value: "true"
+        value: "false"
       - key: MUSIC_EVENT_INGEST_KEY
         sync: false
       - key: MUSIC_MASSIVE_CONSUMER_KEY
