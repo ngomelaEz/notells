@@ -129,4 +129,4 @@ Authenticated device-management endpoints are available under `/v1`:
 - Revoked device records are retained with `revoked_at` so an old browser installation cannot silently re-register itself. Clearing that browser's Notell device storage creates a new device identity; this should only be done when the user intends to register it as a new device.
 - Revocation does not delete historical messages or delivery receipts.
 
-The device ID is a browser-installation identifier, not a hardware identity. It must never be treated as a substitute for account authentication.
+The device ID is a browser-installation identifier, not a hardware identity. It must never be treated as a substitute for account authentication. Revoking a messaging device disconnects it from this message service; it does not sign the user out of the main Notell application or revoke credentials in other services.
