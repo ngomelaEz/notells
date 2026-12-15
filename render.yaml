@@ -1,3 +1,11 @@
+databases:
+  - name: notell-test-db
+    plan: free
+    region: singapore
+    databaseName: notell_test_db
+    user: notell_test_db_user
+    postgresMajorVersion: 18
+
 services:
   - type: web
     name: notell
