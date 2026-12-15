@@ -179,13 +179,23 @@ export default function MessagesPage() {
             setMessages((current) => current.map((m) => m.clientId === data.clientId ? { ...m, status: "failed", error: data.error || "Message was not sent" } : m));
             setError(data.error || "Message was not sent. Please retry.");
           }
-          if (data.type === "read" || data.type === "read_through") {
-            if (data.type === "read" && data.messageId) {
-              setMessages((current) => current.map((m) => m.id === data.messageId ? { ...m, readAt: data.readAt, readBy: data.userId } : m));
-            }
-            if (String(data.userId) === String(user?.id)) {
-              setConversations((current) => current.map((item) => item.id === selected.id ? { ...item, unreadCount: 0 } : item));
-            }
+          if (data.type === "read" && data.messageId) {
+            setMessages((current) => current.map((m) => m.id === data.messageId ? { ...m, readAt: data.readAt, readBy: data.userId } : m));
+          }
+          if (data.type === "read_through" && data.messageId) {
+            setMessages((current) => {
+              const target = current.find((m) => m.id === data.messageId);
+              if (!target) return current;
+              const cutoff = new Date(target.createdAt).getTime();
+              return current.map((m) => {
+                const sentByMe = String(m.senderId) === String(user?.id);
+                const atOrBeforeTarget = new Date(m.createdAt).getTime() <= cutoff;
+                return sentByMe && atOrBeforeTarget ? { ...m, readAt: data.readAt, readBy: data.userId } : m;
+              });
+            });
+          }
+          if ((data.type === "read" || data.type === "read_through") && String(data.userId) === String(user?.id)) {
+            setConversations((current) => current.map((item) => item.id === selected.id ? { ...item, unreadCount: 0 } : item));
           }
           if (data.type === "call_invite" && String(data.from) !== String(user?.id)) setCall(data);
           if (data.type === "call_ended" && data.callId === callRef.current?.callId) cleanupCall();
