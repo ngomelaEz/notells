@@ -46,6 +46,8 @@ The independent Payment service owns provider-neutral payment records, Stripe in
 
 - Subscription resources are identified by `(resourceType, resourceId)` so the same billing system can support channels and future paid services.
 - `GET /v1/entitlements/:resourceType/:resourceId` returns the authenticated user's current entitlement state.
+- Trusted services use `GET /v1/internal/entitlements/:resourceType/:resourceId` with `X-Internal-Service-Key` and `X-User-ID`; channel-plan checks use `platform/channel`, while live checks use `channel/:channelId` and fall back to the platform channel subscription.
+- Channel and Payment readiness must fail when their required internal billing integration credentials or URLs are absent in production.
 - Subscription state is `incomplete`, `active`, `trialing`, `past_due`, `paused`, or `canceled` as provider synchronization is added.
 - Payment and subscription mutations remain outside the Channel and Live databases.
 
@@ -57,7 +59,7 @@ The independent Live service owns stream lifecycle state and live-stream credent
 - `POST /v1/streams/:id/start` and `/end` control lifecycle and require stream ownership.
 - `GET /v1/channels/:channelId/live` discovers the current live stream.
 - `POST /v1/streams/:id/playback-token` issues a ten-minute signed playback token.
-- Live service persistence is isolated in its own PostgreSQL database.
+- Live service persistence is isolated in the `live` PostgreSQL schema on the shared Render-managed PostgreSQL resource; it is not a separate PostgreSQL instance. Core, Music, Channel, Message, Live, and Payment use separate schemas on that shared database resource.
 - Channel/payment entitlement checks are an explicit integration boundary and must be enforced before production stream start is enabled.
 
 ## Messages
