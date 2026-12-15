@@ -9,6 +9,7 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/livekit/protocol v1.49.1-0.20260712215709-8847d7456816
 	github.com/livekit/server-sdk-go/v2 v2.18.1
+	github.com/redis/go-redis/v9 v9.7.0
 	gorm.io/driver/postgres v1.6.0
 	gorm.io/gorm v1.31.2
 )
