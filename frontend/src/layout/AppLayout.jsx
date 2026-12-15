@@ -65,7 +65,7 @@ export default function AppLayout() {
           </div>
         </aside>
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-neutral-800/80 bg-neutral-950/90 px-3 backdrop-blur-xl lg:hidden">
+          <header className={`sticky top-0 z-40 flex h-14 items-center justify-between border-b border-neutral-800/80 bg-neutral-950/90 px-3 backdrop-blur-xl lg:hidden ${pathname.startsWith("/users/") || pathname === "/user" ? "hidden" : ""}`}>
             <button type="button" onClick={() => setDrawerOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-xl text-neutral-400 hover:bg-neutral-900 hover:text-white" aria-label="Open navigation"><Menu size={20}/></button>
             <Link to="/" className="text-base font-black">Notell</Link>
             <div className="relative">
