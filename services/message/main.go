@@ -110,8 +110,7 @@ func main(){
   var in struct{DeviceID string `json:"deviceId"`}
   if c.ShouldBindJSON(&in)!=nil||!validDeviceID(in.DeviceID){c.JSON(http.StatusBadRequest,gin.H{"error":"valid deviceId required"});return}
   now:=time.Now()
-  device:=MessageDevice{UserID:userID,DeviceID:in.DeviceID,LastSeenAt:now}
-  if err:=db.Where("user_id=? AND device_id=?",userID,in.DeviceID).Assign(MessageDevice{LastSeenAt:now}).FirstOrCreate(&device).Error;err!=nil{c.JSON(http.StatusInternalServerError,gin.H{"error":"device registration failed"});return}
+  if err:=db.Exec("INSERT INTO message_devices (user_id,device_id,last_seen_at) VALUES (?,?,?) ON CONFLICT (user_id,device_id) DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at",userID,in.DeviceID,now).Error;err!=nil{c.JSON(http.StatusInternalServerError,gin.H{"error":"device registration failed"});return}
   ticket,err:=newID()
   if err!=nil{c.JSON(http.StatusInternalServerError,gin.H{"error":"ticket generation failed"});return}
   _=db.Where("expires_at <= ?",now).Delete(&WebSocketTicket{}).Error
