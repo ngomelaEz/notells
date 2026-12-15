@@ -118,3 +118,15 @@ devices; clearing site storage creates a new device identity. This is a browser
 installation identity, not a hardware fingerprint or a push-notification token.
 
 The service is independently deployable and must not import Notell backend packages or share its database schema with the core application.
+
+
+## Browser device management
+
+Authenticated device-management endpoints are available under `/v1`:
+
+- `GET /devices?currentDeviceId=<device-id>` lists active browser devices for the signed-in account. The response includes `deviceId`, `lastSeenAt`, and a `current` flag.
+- `DELETE /devices/:deviceId` revokes an active device owned by the signed-in account. Revocation invalidates pending WebSocket tickets and closes currently connected sockets for that device.
+- Revoked device records are retained with `revoked_at` so an old browser installation cannot silently re-register itself. Clearing that browser's Notell device storage creates a new device identity; this should only be done when the user intends to register it as a new device.
+- Revocation does not delete historical messages or delivery receipts.
+
+The device ID is a browser-installation identifier, not a hardware identity. It must never be treated as a substitute for account authentication.
