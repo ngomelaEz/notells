@@ -58,7 +58,9 @@ GET  /health
 GET  /ready
 POST /v1/conversations
 GET  /v1/conversations
-GET  /v1/conversations/:id/messages
+GET  /v1/conversations/:id/messages?limit=50&before=<messageId>
+GET  /v1/conversations/:id/messages?limit=100&after=<messageId>
+POST /v1/conversations/:id/delivered-through
 POST /v1/conversations/:id/read
 GET  /v1/ws/:conversationId
 POST /v1/conversations/:id/calls
@@ -84,5 +86,21 @@ send so the unique idempotency constraint can prevent duplicate records.
 ```json
 {"type":"message_ack","clientId":"local-id","message":{"id":"...","clientId":"local-id"}}
 ```
+
+## Offline recovery and delivery state
+
+The history endpoint supports keyset pagination in both directions. Use `before`
+for older history and `after` with the last locally known message ID to recover
+messages created while disconnected. `after` returns messages in ascending order
+and includes `nextAfter` and `hasMore` for page-by-page catch-up. The frontend
+runs catch-up on socket reconnect and immediately after the socket opens to
+close the gap between HTTP synchronization and WebSocket connection.
+
+Recipients record a durable per-user delivery receipt with
+`POST /v1/conversations/:id/delivered-through`. This is separate from the read
+receipt. Message history includes `deliveredAt` and `readAt` when available,
+so senders can restore delivery/read status after reconnecting. Delivery means
+the recipient client fetched and processed the message; it does not prove that
+a person noticed or read it.
 
 The service is independently deployable and must not import Notell backend packages or share its database schema with the core application.
