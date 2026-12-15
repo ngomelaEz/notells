@@ -45,7 +45,9 @@ broadcast to sockets connected to any instance. PostgreSQL remains the durable
 source of truth; Pub/Sub is only the low-latency live-event transport. Clients
 recover missed messages from the authenticated PostgreSQL-backed history API
 after reconnecting. The Key Value instance is intentionally configured without
-persistence because it stores no authoritative message data.
+persistence because it stores no authoritative message data. For local
+development, omit `REDIS_URL` to use the single-process in-memory hub; this
+fallback is rejected in production.
 
 LiveKit is an external realtime media provider. The Message service owns conversation/call authorization and issues short-lived room tokens; it does not own the media transport.
 
