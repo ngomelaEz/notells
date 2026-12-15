@@ -52,6 +52,7 @@ export default function MessagesPage() {
   const reconnectTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
   const messagesContainerRef = useRef(null);
+  const lastMessageCursorRef = useRef(null);
   const preserveScrollRef = useRef(null);
   const callRoomRef = useRef(null);
   const callSdkRef = useRef(null);
@@ -117,6 +118,7 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!selected) return;
     setMessages([]);
+    lastMessageCursorRef.current = null;
     setHasMore(false);
     setTypingUsers([]);
     setBody("");
@@ -124,6 +126,16 @@ export default function MessagesPage() {
     let reconnectTimer;
 
     const mergeMessages = (incoming) => {
+      incoming.forEach((message) => {
+        if (!message?.id || String(message.id).startsWith("pending-")) return;
+        const next = { id: message.id, createdAt: message.createdAt };
+        const current = lastMessageCursorRef.current;
+        const nextTime = new Date(next.createdAt || 0).getTime();
+        const currentTime = current ? new Date(current.createdAt || 0).getTime() : -1;
+        if (!current || nextTime > currentTime || (nextTime === currentTime && String(next.id) > String(current.id))) {
+          lastMessageCursorRef.current = next;
+        }
+      });
       setMessages((current) => {
         const byId = new Map(current.map((m) => [m.id, m]));
         incoming.forEach((m) => {
@@ -156,6 +168,31 @@ export default function MessagesPage() {
       }
     };
 
+    const syncMissedMessages = async () => {
+      let cursor = lastMessageCursorRef.current?.id;
+      if (!cursor) {
+        await syncHistory();
+        cursor = lastMessageCursorRef.current?.id;
+      }
+      if (!cursor || cancelled) return;
+      for (let page = 0; page < 20 && !cancelled; page += 1) {
+        const result = await messageAPI.historyAfter(selected.id, 100, cursor);
+        if (cancelled) return;
+        const missed = result?.messages || [];
+        if (!missed.length) break;
+        mergeMessages(missed);
+        cursor = result.nextAfter || missed[missed.length - 1].id;
+        const lastIncoming = [...missed].reverse().find((m) => String(m.senderId) !== String(user?.id));
+        if (lastIncoming) {
+          try {
+            await messageAPI.markReadThrough(selected.id, lastIncoming.id);
+            setConversations((current) => current.map((item) => item.id === selected.id ? { ...item, unreadCount: 0 } : item));
+          } catch {}
+        }
+        if (!result.hasMore) break;
+      }
+    };
+
     const connect = async () => {
       if (cancelled) return;
       let ws;
@@ -172,7 +209,7 @@ export default function MessagesPage() {
         return;
       }
       wsRef.current = ws;
-      ws.onopen = () => { reconnectAttemptRef.current = 0; setError(""); };
+      ws.onopen = () => { reconnectAttemptRef.current = 0; setError(""); void syncMissedMessages().catch(() => setError("Some missed messages could not be synchronized. Reconnecting…")); };
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
@@ -233,7 +270,7 @@ export default function MessagesPage() {
         const attempt = reconnectAttemptRef.current++;
         const delay = Math.min(30000, 1000 * (2 ** Math.min(attempt, 5)));
         reconnectTimer = setTimeout(async () => {
-          try { await syncHistory(); } catch {}
+          try { await syncMissedMessages(); } catch {}
           connect();
         }, delay);
         reconnectTimerRef.current = reconnectTimer;
