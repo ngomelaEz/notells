@@ -260,6 +260,22 @@ export default function MessagesPage() {
     });
   }, [messages]);
 
+  const retryMessage = (message) => {
+    const socket = wsRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      setError("Still reconnecting. Your failed message is saved here and can be retried when connected.");
+      return;
+    }
+    setMessages((current) => current.map((m) => m.clientId === message.clientId ? { ...m, status: "sending", error: "" } : m));
+    try {
+      socket.send(JSON.stringify({ type: "message", body: message.body, clientId: message.clientId }));
+      setError("");
+    } catch {
+      setMessages((current) => current.map((m) => m.clientId === message.clientId ? { ...m, status: "failed" } : m));
+      setError("Message retry failed. Please try again.");
+    }
+  };
+
   const send = () => {
     const text = body.trim();
     const socket = wsRef.current;
@@ -408,7 +424,7 @@ export default function MessagesPage() {
           <div className="flex items-center gap-3"><button type="button" onClick={() => setSelected(null)} className="text-neutral-500 md:hidden">←</button><div><h2 className="font-black">{selected.title || "Conversation"}</h2><p className="text-[10px] text-neutral-600">{selected.type === "GROUP" ? "Group chat" : "Direct message"}{selected.unreadCount > 0 ? ` · ${selected.unreadCount} unread` : ""}</p></div></div>
           <button type="button" onClick={() => void startCall()} className="rounded-xl border border-neutral-800 p-2 text-neutral-400 hover:text-white" title="Start video call"><Video size={18}/></button>
         </header>
-        <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4">{hasMore && <button type="button" onClick={() => void loadOlder()} disabled={loadingMore} className="mx-auto mb-3 block rounded-xl border border-neutral-800 px-3 py-2 text-[10px] font-bold text-neutral-500 disabled:opacity-40">{loadingMore ? "Loading…" : "Load older messages"}</button>}<div className="mx-auto max-w-2xl space-y-2">{messages.map((m) => <div key={m.id} className={`flex ${String(m.senderId) === String(user?.id) ? "justify-end" : "justify-start"}`}><div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm ${String(m.senderId) === String(user?.id) ? "bg-neutral-100 text-neutral-950" : "bg-neutral-900 text-neutral-200"}`}><p className="whitespace-pre-wrap break-words">{m.body}</p>{m.status === "sending" && <p className="mt-1 text-[10px] opacity-50">Sending…</p>}{m.status === "failed" && <p className="mt-1 text-[10px] text-red-500">Not sent · retry after reconnecting</p>}</div></div>)}</div></div>
+        <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4">{hasMore && <button type="button" onClick={() => void loadOlder()} disabled={loadingMore} className="mx-auto mb-3 block rounded-xl border border-neutral-800 px-3 py-2 text-[10px] font-bold text-neutral-500 disabled:opacity-40">{loadingMore ? "Loading…" : "Load older messages"}</button>}<div className="mx-auto max-w-2xl space-y-2">{messages.map((m) => <div key={m.id} className={`flex ${String(m.senderId) === String(user?.id) ? "justify-end" : "justify-start"}`}><div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm ${String(m.senderId) === String(user?.id) ? "bg-neutral-100 text-neutral-950" : "bg-neutral-900 text-neutral-200"}`}><p className="whitespace-pre-wrap break-words">{m.body}</p>{m.status === "sending" && <p className="mt-1 text-[10px] opacity-50">Sending…</p>}{m.status === "failed" && <button type="button" onClick={() => retryMessage(m)} className="mt-1 block text-[10px] font-bold text-red-600 underline">Not sent · Retry</button>}</div></div>)}</div></div>
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="border-t border-neutral-800 p-3"><div className="mx-auto flex max-w-2xl items-center gap-2"><input value={body} onChange={(e) => setBody(e.target.value)} placeholder="Message your connection…" className="min-w-0 flex-1 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm outline-none placeholder:text-neutral-600 focus:border-neutral-600"/><button type="submit" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-950 hover:bg-white"><Send size={17}/></button></div></form>
         </> : <div className="hidden flex-1 flex-col items-center justify-center text-center md:flex"><MessageCircle size={42} className="text-neutral-700"/><h2 className="mt-4 text-lg font-black">Your messages</h2><p className="mt-1 max-w-sm text-xs leading-5 text-neutral-600">Choose someone you follow or who follows you to chat, create a group, or start a video meeting.</p></div>}
       </main>
