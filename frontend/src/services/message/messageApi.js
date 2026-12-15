@@ -28,6 +28,8 @@ const getDeviceId = () => {
 };
 
 export const messageAPI = {
+  listDevices: async () => (await messageClient.get("/v1/devices", { params: { currentDeviceId: getDeviceId() } })).data,
+  revokeDevice: async (deviceId) => (await messageClient.delete(`/v1/devices/${encodeURIComponent(deviceId)}`)).data,
   listConversations: async () => (await messageClient.get("/v1/conversations")).data,
   createConversation: async (payload) => (await messageClient.post("/v1/conversations", payload)).data,
   history: async (id, limit = 50, before = "") => (await messageClient.get(`/v1/conversations/${id}/messages`, { params: { limit, ...(before ? { before } : {}) } })).data,
