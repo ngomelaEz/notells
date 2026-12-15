@@ -35,7 +35,17 @@ FRONTEND_URL=https://notell-web.onrender.com
 LIVEKIT_URL=wss://<project>.livekit.cloud
 LIVEKIT_API_KEY=<server key>
 LIVEKIT_API_SECRET=<server secret>
+REDIS_URL=redis://<internal-key-value-host>:6379
 ```
+
+In production, `REDIS_URL` points to the private Render Key Value (Valkey) instance.
+All message-service instances subscribe to the same `notell:message:events`
+channel, so messages, read receipts, typing indicators, and call events are
+broadcast to sockets connected to any instance. PostgreSQL remains the durable
+source of truth; Pub/Sub is only the low-latency live-event transport. Clients
+recover missed messages from the authenticated PostgreSQL-backed history API
+after reconnecting. The Key Value instance is intentionally configured without
+persistence because it stores no authoritative message data.
 
 LiveKit is an external realtime media provider. The Message service owns conversation/call authorization and issues short-lived room tokens; it does not own the media transport.
 
