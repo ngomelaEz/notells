@@ -60,7 +60,8 @@ POST /v1/conversations
 GET  /v1/conversations
 GET  /v1/conversations/:id/messages?limit=50&before=<messageId>
 GET  /v1/conversations/:id/messages?limit=100&after=<messageId>
-POST /v1/conversations/:id/delivered-through
+POST /v1/conversations/:id/delivered-through (messageId, deviceId)
+POST /v1/ws-ticket/:conversationId (deviceId)
 POST /v1/conversations/:id/read
 GET  /v1/ws/:conversationId
 POST /v1/conversations/:id/calls
@@ -102,5 +103,18 @@ receipt. Message history includes `deliveredAt` and `readAt` when available,
 so senders can restore delivery/read status after reconnecting. Delivery means
 the recipient client fetched and processed the message; it does not prove that
 a person noticed or read it.
+
+### Multi-device identity
+
+The frontend creates a random browser installation ID and stores it in
+`localStorage` under `notell.message.deviceId`. It sends that ID when requesting
+a one-time WebSocket ticket. The service registers the `(user_id, device_id)`
+pair, binds the ID to the ticket, and returns it in the WebSocket `connected`
+event. Delivery acknowledgements include the same device ID and are persisted
+in `device_delivery_receipts` with a unique `(message_id, user_id, device_id)`
+key. Message history reports the number of recipient devices that have received
+each message. Different browsers or browser profiles register as different
+devices; clearing site storage creates a new device identity. This is a browser
+installation identity, not a hardware fingerprint or a push-notification token.
 
 The service is independently deployable and must not import Notell backend packages or share its database schema with the core application.
