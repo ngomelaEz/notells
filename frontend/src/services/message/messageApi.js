@@ -7,6 +7,7 @@ export const messageAPI = {
   listConversations: async () => (await messageClient.get("/v1/conversations")).data,
   createConversation: async (payload) => (await messageClient.post("/v1/conversations", payload)).data,
   history: async (id, limit = 50, before = "") => (await messageClient.get(`/v1/conversations/${id}/messages`, { params: { limit, ...(before ? { before } : {}) } })).data,
+  historyAfter: async (id, limit = 100, after = "") => (await messageClient.get(`/v1/conversations/${id}/messages`, { params: { limit, ...(after ? { after } : {}) } })).data,
   markRead: async (id, messageId) => (await messageClient.post(`/v1/conversations/${id}/read`, { messageId })).data,
   markReadThrough: async (id, messageId) => (await messageClient.post(`/v1/conversations/${id}/read-through`, { messageId })).data,
   unread: async (id) => (await messageClient.get(`/v1/conversations/${id}/unread`)).data,
