@@ -7,6 +7,13 @@ databases:
     postgresMajorVersion: 18
 
 services:
+  - type: keyvalue
+    name: notell-message-bus
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
   - type: web
     name: notell
     runtime: go
@@ -168,6 +175,11 @@ services:
     startCommand: ./app
     healthCheckPath: /ready
     envVars:
+      - key: REDIS_URL
+        fromService:
+          name: notell-message-bus
+          type: keyvalue
+          property: connectionString
       - key: APP_ENV
         value: production
       - key: PORT
