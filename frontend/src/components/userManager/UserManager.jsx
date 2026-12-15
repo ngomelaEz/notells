@@ -9,6 +9,7 @@ import FloatingInput from "./common/FloatingInput";
 import FloatingTextarea from "./common/FloatingTextarea";
 import UploadZone from "./common/UploadZone";
 import { useUser } from "../../hooks/useUser";
+import { getFileUrl } from "../../utils/api";
 
 const steps = [
   { id: 1, title: "Profile", icon: User },
@@ -39,7 +40,9 @@ export default function UserManage() {
     setSaving(true); setToast(null);
     try {
       if (avatar instanceof File) await updateProfilePicture(avatar);
+      else if (avatar?.file instanceof File) await updateProfilePicture(avatar.file);
       if (cover instanceof File) await updateCoverPicture(cover);
+      else if (cover?.file instanceof File) await updateCoverPicture(cover.file);
       await updateProfile({ username: form.username, email: form.email, bio: form.bio, city: form.city, country: form.country });
       setToast({ type: "success", message: "Profile updated successfully" });
     } catch (error) {
@@ -73,8 +76,8 @@ export default function UserManage() {
     }
   };
 
-  return <div className="min-h-screen bg-linear-to-br from-slate-100 via-white to-indigo-100 p-6">
-    <Header />
+  return <div className="notell-profile-editor min-h-screen p-6">
+    <Header user={{ name: form.username || user?.username || "Your profile", avatar: getFileUrl(user?.profilePicture) }} title="Edit your profile" description="Shape how people see you on Notell." showNotification={false} showSettings={false} />
     <main className="max-w-5xl mx-auto mt-8">
       <Stepper steps={steps} currentStep={currentStep} setCurrentStep={setCurrentStep} />
       <section className="mt-8">{renderStep()}</section>
