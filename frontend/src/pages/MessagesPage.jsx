@@ -118,9 +118,16 @@ export default function MessagesPage() {
     const mergeMessages = (incoming) => {
       setMessages((current) => {
         const byId = new Map(current.map((m) => [m.id, m]));
-        incoming.forEach((m) => byId.set(m.id, m));
+        incoming.forEach((m) => {
+          if (m.clientId) {
+            for (const [key, existing] of byId) {
+              if (existing.clientId === m.clientId) byId.delete(key);
+            }
+          }
+          byId.set(m.id, { ...m, status: "sent" });
+        });
         return [...byId.values()].sort((a, b) => {
-          const time = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+          const time = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
           return time || String(a.id).localeCompare(String(b.id));
         });
       });
@@ -161,12 +168,16 @@ export default function MessagesPage() {
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          if (data.type === "message" && data.message) {
+          if ((data.type === "message" || data.type === "message_ack") && data.message) {
             mergeMessages([data.message]);
             if (String(data.message.senderId) !== String(user?.id)) {
               void messageAPI.markReadThrough(selected.id, data.message.id).catch(() => {});
               setConversations((current) => current.map((item) => item.id === selected.id ? { ...item, updatedAt: data.message.createdAt, unreadCount: 0 } : item));
             }
+          }
+          if (data.type === "error" && data.clientId) {
+            setMessages((current) => current.map((m) => m.clientId === data.clientId ? { ...m, status: "failed", error: data.error || "Message was not sent" } : m));
+            setError(data.error || "Message was not sent. Please retry.");
           }
           if (data.type === "read" || data.type === "read_through") {
             if (data.type === "read" && data.messageId) {
@@ -251,9 +262,23 @@ export default function MessagesPage() {
 
   const send = () => {
     const text = body.trim();
-    if (!text || !selected || wsRef.current?.readyState !== WebSocket.OPEN) return;
-    wsRef.current.send(JSON.stringify({ type: "message", body: text, clientId: crypto.randomUUID() }));
-    setBody("");
+    const socket = wsRef.current;
+    if (!text || !selected) return;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      setError("Not connected yet. Your message is still in the input; please try again.");
+      return;
+    }
+    const clientId = crypto.randomUUID();
+    const pending = { id: `pending-${clientId}`, clientId, conversationId: selected.id, senderId: String(user?.id), type: "TEXT", body: text, createdAt: new Date().toISOString(), status: "sending" };
+    setMessages((current) => [...current, pending]);
+    try {
+      socket.send(JSON.stringify({ type: "message", body: text, clientId }));
+      setBody("");
+      setError("");
+    } catch {
+      setMessages((current) => current.map((m) => m.clientId === clientId ? { ...m, status: "failed", error: "Connection interrupted" } : m));
+      setError("Message could not be sent. Tap retry when connected.");
+    }
   };
 
   const createGroup = async () => {
@@ -383,7 +408,7 @@ export default function MessagesPage() {
           <div className="flex items-center gap-3"><button type="button" onClick={() => setSelected(null)} className="text-neutral-500 md:hidden">←</button><div><h2 className="font-black">{selected.title || "Conversation"}</h2><p className="text-[10px] text-neutral-600">{selected.type === "GROUP" ? "Group chat" : "Direct message"}{selected.unreadCount > 0 ? ` · ${selected.unreadCount} unread` : ""}</p></div></div>
           <button type="button" onClick={() => void startCall()} className="rounded-xl border border-neutral-800 p-2 text-neutral-400 hover:text-white" title="Start video call"><Video size={18}/></button>
         </header>
-        <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4">{hasMore && <button type="button" onClick={() => void loadOlder()} disabled={loadingMore} className="mx-auto mb-3 block rounded-xl border border-neutral-800 px-3 py-2 text-[10px] font-bold text-neutral-500 disabled:opacity-40">{loadingMore ? "Loading…" : "Load older messages"}</button>}<div className="mx-auto max-w-2xl space-y-2">{messages.map((m) => <div key={m.id} className={`flex ${String(m.senderId) === String(user?.id) ? "justify-end" : "justify-start"}`}><div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm ${String(m.senderId) === String(user?.id) ? "bg-neutral-100 text-neutral-950" : "bg-neutral-900 text-neutral-200"}`}>{m.body}</div></div>)}</div></div>
+        <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4">{hasMore && <button type="button" onClick={() => void loadOlder()} disabled={loadingMore} className="mx-auto mb-3 block rounded-xl border border-neutral-800 px-3 py-2 text-[10px] font-bold text-neutral-500 disabled:opacity-40">{loadingMore ? "Loading…" : "Load older messages"}</button>}<div className="mx-auto max-w-2xl space-y-2">{messages.map((m) => <div key={m.id} className={`flex ${String(m.senderId) === String(user?.id) ? "justify-end" : "justify-start"}`}><div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm ${String(m.senderId) === String(user?.id) ? "bg-neutral-100 text-neutral-950" : "bg-neutral-900 text-neutral-200"}`}><p className="whitespace-pre-wrap break-words">{m.body}</p>{m.status === "sending" && <p className="mt-1 text-[10px] opacity-50">Sending…</p>}{m.status === "failed" && <p className="mt-1 text-[10px] text-red-500">Not sent · retry after reconnecting</p>}</div></div>)}</div></div>
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="border-t border-neutral-800 p-3"><div className="mx-auto flex max-w-2xl items-center gap-2"><input value={body} onChange={(e) => setBody(e.target.value)} placeholder="Message your connection…" className="min-w-0 flex-1 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm outline-none placeholder:text-neutral-600 focus:border-neutral-600"/><button type="submit" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-950 hover:bg-white"><Send size={17}/></button></div></form>
         </> : <div className="hidden flex-1 flex-col items-center justify-center text-center md:flex"><MessageCircle size={42} className="text-neutral-700"/><h2 className="mt-4 text-lg font-black">Your messages</h2><p className="mt-1 max-w-sm text-xs leading-5 text-neutral-600">Choose someone you follow or who follows you to chat, create a group, or start a video meeting.</p></div>}
       </main>
