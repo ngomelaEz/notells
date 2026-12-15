@@ -3,16 +3,28 @@ import createServiceClient from "../../utils/serviceClient";
 const baseURL = import.meta.env.VITE_MESSAGE_SERVICE_URL || "http://localhost:8080";
 const messageClient = createServiceClient(baseURL);
 
+let cachedDeviceId = null;
+
+const createDeviceId = () => (
+  typeof window.crypto?.randomUUID === "function"
+    ? window.crypto.randomUUID()
+    : `device-${Date.now()}-${Math.random().toString(36).slice(2)}`
+);
+
 const getDeviceId = () => {
+  if (cachedDeviceId) return cachedDeviceId;
   const key = "notell.message.deviceId";
-  let id = window.localStorage.getItem(key);
-  if (!id) {
-    id = typeof window.crypto?.randomUUID === "function"
-      ? window.crypto.randomUUID()
-      : `device-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    window.localStorage.setItem(key, id);
+  try {
+    cachedDeviceId = window.localStorage.getItem(key);
+    if (!cachedDeviceId) {
+      cachedDeviceId = createDeviceId();
+      window.localStorage.setItem(key, cachedDeviceId);
+    }
+  } catch {
+    // Keep a stable in-memory ID for this page session when storage is blocked.
+    cachedDeviceId = createDeviceId();
   }
-  return id;
+  return cachedDeviceId;
 };
 
 export const messageAPI = {
