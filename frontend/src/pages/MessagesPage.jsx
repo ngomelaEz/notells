@@ -125,17 +125,18 @@ export default function MessagesPage() {
     let cancelled = false;
     let reconnectTimer;
 
+    const advanceSyncedCursor = (incoming) => {
+      const persisted = incoming.filter((message) => message?.id && !String(message.id).startsWith("pending-"));
+      if (!persisted.length) return;
+      const latest = persisted.reduce((best, message) => {
+        if (!best) return message;
+        const time = new Date(message.createdAt || 0).getTime() - new Date(best.createdAt || 0).getTime();
+        return time > 0 || (time === 0 && String(message.id) > String(best.id)) ? message : best;
+      }, null);
+      lastMessageCursorRef.current = { id: latest.id, createdAt: latest.createdAt };
+    };
+
     const mergeMessages = (incoming) => {
-      incoming.forEach((message) => {
-        if (!message?.id || String(message.id).startsWith("pending-")) return;
-        const next = { id: message.id, createdAt: message.createdAt };
-        const current = lastMessageCursorRef.current;
-        const nextTime = new Date(next.createdAt || 0).getTime();
-        const currentTime = current ? new Date(current.createdAt || 0).getTime() : -1;
-        if (!current || nextTime > currentTime || (nextTime === currentTime && String(next.id) > String(current.id))) {
-          lastMessageCursorRef.current = next;
-        }
-      });
       setMessages((current) => {
         const byId = new Map(current.map((m) => [m.id, m]));
         incoming.forEach((m) => {
@@ -158,6 +159,7 @@ export default function MessagesPage() {
       if (cancelled) return;
       const history = Array.isArray(r) ? r : (r?.messages || []);
       mergeMessages(history);
+      advanceSyncedCursor(history);
       setHasMore(Boolean(r?.hasMore));
       const lastIncoming = [...history].reverse().find((m) => String(m.senderId) !== String(user?.id));
       if (lastIncoming) {
@@ -182,6 +184,7 @@ export default function MessagesPage() {
         const missed = result?.messages || [];
         if (!missed.length) break;
         mergeMessages(missed);
+        advanceSyncedCursor(missed);
         cursor = result.nextAfter || missed[missed.length - 1].id;
         const lastIncoming = [...missed].reverse().find((m) => String(m.senderId) !== String(user?.id));
         if (lastIncoming) {
