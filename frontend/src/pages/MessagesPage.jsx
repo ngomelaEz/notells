@@ -116,6 +116,10 @@ export default function MessagesPage() {
 
   useEffect(() => {
     if (!selected) return;
+    setMessages([]);
+    setHasMore(false);
+    setTypingUsers([]);
+    setBody("");
     let cancelled = false;
     let reconnectTimer;
 
