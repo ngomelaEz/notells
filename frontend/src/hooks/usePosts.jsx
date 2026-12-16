@@ -1,13 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { postsAPI } from "../services/post/postsApi";
+import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../utils/api";
 
 const FEED_CACHE_PREFIX = "notell:feed:v2:";
 const FEED_CACHE_TTL = 5 * 60 * 1000;
 
-const readFeedCache = (category) => {
+const readFeedCache = (cacheKey) => {
   try {
-    const raw = sessionStorage.getItem(`${FEED_CACHE_PREFIX}${category}`);
+    const raw = sessionStorage.getItem(`${FEED_CACHE_PREFIX}${cacheKey}`);
     if (!raw) return null;
     const cached = JSON.parse(raw);
     if (!cached?.timestamp || Date.now() - cached.timestamp > FEED_CACHE_TTL || !Array.isArray(cached.posts)) return null;
@@ -17,18 +18,21 @@ const readFeedCache = (category) => {
   }
 };
 
-const writeFeedCache = (category, posts, pagination) => {
+const writeFeedCache = (cacheKey, posts, pagination) => {
   try {
-    sessionStorage.setItem(`${FEED_CACHE_PREFIX}${category}`, JSON.stringify({ timestamp: Date.now(), posts, pagination }));
+    sessionStorage.setItem(`${FEED_CACHE_PREFIX}${cacheKey}`, JSON.stringify({ timestamp: Date.now(), posts, pagination }));
   } catch {
     // Storage can be unavailable/full; the network path still works normally.
   }
 };
 
 export const usePosts = (page = 1, limit = 20, category = "all") => {
-  const cached = readFeedCache(category);
+  const { user } = useAuth();
+  const cacheKey = `${user?.id ?? "anonymous"}:${category}`;
+  const cached = readFeedCache(cacheKey);
   const hasContentRef = useRef(Boolean(cached?.posts?.length));
   const requestIdRef = useRef(0);
+  const loadingMoreRef = useRef(false);
   const feedAtRef = useRef(cached?.pagination?.feedAt || null);
   const [posts, setPosts] = useState(cached?.posts || []);
   const [loading, setLoading] = useState(!cached?.posts?.length);
@@ -38,14 +42,21 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
   const [error, setError] = useState(null);
   const [loadMoreError, setLoadMoreError] = useState(null);
 
-  const fetchPosts = useCallback(async () => {
+  const fetchPosts = useCallback(async (resetSnapshot = false) => {
     const requestId = ++requestIdRef.current;
-    const feedAt = feedAtRef.current;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    if (resetSnapshot) {
+      feedAtRef.current = null;
+      setCurrentPage(page);
+      setHasMore(true);
+    }
+    const feedAt = resetSnapshot ? null : feedAtRef.current;
     setLoading(!hasContentRef.current);
     setError(null);
     setLoadMoreError(null);
     try {
-      const response = await postsAPI.getFeed(page, limit, category, feedAt);
+      const response = await postsAPI.getFeed(resetSnapshot ? page : page, limit, category, feedAt);
       if (requestId !== requestIdRef.current) return;
       const nextPosts = Array.isArray(response.data) ? response.data : [];
       const pagination = response.pagination || {};
@@ -54,7 +65,7 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
       hasContentRef.current = nextPosts.length > 0;
       setCurrentPage(pagination.page ?? page);
       setHasMore(pagination.hasMore ?? false);
-      writeFeedCache(category, nextPosts, pagination);
+      writeFeedCache(cacheKey, nextPosts, pagination);
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
       setError(getApiErrorMessage(err, "Failed to fetch posts"));
@@ -62,10 +73,11 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
     } finally {
       if (requestId === requestIdRef.current) setLoading(false);
     }
-  }, [category, limit, page]);
+  }, [cacheKey, category, limit, page]);
 
   const loadMore = useCallback(async () => {
-    if (loading || loadingMore || !hasMore) return;
+    if (loading || loadingMore || loadingMoreRef.current || !hasMore) return;
+    loadingMoreRef.current = true;
     const requestId = requestIdRef.current;
     setLoadingMore(true);
     setLoadMoreError(null);
@@ -79,7 +91,7 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
         const existingIds = new Set(current.map((post) => post.postId));
         const uniquePosts = incomingPosts.filter((post) => !existingIds.has(post.postId));
         const merged = [...current, ...uniquePosts];
-        writeFeedCache(category, merged, response.pagination || { page: nextPage, hasMore: false, feedAt: feedAtRef.current });
+        writeFeedCache(cacheKey, merged, response.pagination || { page: nextPage, hasMore: false, feedAt: feedAtRef.current });
         return merged;
       });
       feedAtRef.current = response.pagination?.feedAt || feedAtRef.current;
@@ -89,20 +101,24 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
       if (requestId !== requestIdRef.current) return;
       setLoadMoreError(getApiErrorMessage(err, "Failed to load more posts"));
     } finally {
-      if (requestId === requestIdRef.current) setLoadingMore(false);
+      if (requestId === requestIdRef.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
     }
-  }, [category, currentPage, hasMore, limit, loading, loadingMore]);
+  }, [cacheKey, category, currentPage, hasMore, limit, loading, loadingMore]);
 
   const removePost = useCallback((postId) => {
     setPosts((current) => {
       const next = current.filter((post) => post.postId !== postId);
-      writeFeedCache(category, next, { page: currentPage, hasMore, feedAt: feedAtRef.current });
+      writeFeedCache(cacheKey, next, { page: currentPage, hasMore, feedAt: feedAtRef.current });
       return next;
     });
-  }, [category, currentPage, hasMore]);
+  }, [cacheKey, currentPage, hasMore]);
 
   useEffect(() => {
     requestIdRef.current += 1;
+    loadingMoreRef.current = false;
     hasContentRef.current = Boolean(cached?.posts?.length);
     feedAtRef.current = cached?.pagination?.feedAt || null;
     setPosts(cached?.posts || []);
@@ -112,13 +128,15 @@ export const usePosts = (page = 1, limit = 20, category = "all") => {
     setHasMore(cached?.pagination?.hasMore ?? true);
     setError(null);
     setLoadMoreError(null);
-  }, [category]);
+  }, [cacheKey]);
 
   useEffect(() => {
     fetchPosts();
   }, [fetchPosts]);
 
-  return { posts, loading, loadingMore, hasMore, error, loadMoreError, refetch: fetchPosts, loadMore, removePost };
+  const refresh = useCallback(() => fetchPosts(true), [fetchPosts]);
+
+  return { posts, loading, loadingMore, hasMore, error, loadMoreError, refetch: fetchPosts, refresh, loadMore, removePost };
 };
 
 export const usePostActions = () => {

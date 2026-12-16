@@ -42,4 +42,7 @@ func TestEntitlementStatusRespectsPeriodEnd(t *testing.T) {
 	if got := entitlementStatusForSubscription("active", past); got != "revoked" {
 		t.Fatalf("got %q, want revoked after period end", got)
 	}
+	if got := entitlementStatusForSubscription("canceled", time.Time{}); got != "revoked" {
+		t.Fatalf("got %q, want revoked when canceled period end is unknown", got)
+	}
 }

@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { Compass, Flame, Loader2, MapPin, MessageCircle, Plus, Users, UsersRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { usePosts } from "../hooks/usePosts";
-import { Headerposts } from "../components/PostHeader";
 import { PostCard } from "../components/PostCard";
 
 const FEED_CATEGORIES = [
@@ -28,8 +27,8 @@ const EmptyFeed = ({ category }) => {
 };
 
 const FeedCategories = ({ category, onChange }) => (
-  <nav className="sticky top-[60px] z-30 border-b border-neutral-900/80 bg-neutral-950/85 px-2 py-2.5 backdrop-blur-2xl sm:top-[65px] sm:px-4" aria-label="Feed categories">
-    <div className="mx-auto w-full max-w-2xl overflow-x-auto no-scrollbar">
+  <nav className="sticky top-0 z-30 border-b border-neutral-900/80 bg-neutral-950/95 px-2 py-2.5 backdrop-blur-2xl sm:px-4" aria-label="Feed categories">
+    <div className="mx-auto w-full max-w-screen-2xl overflow-x-auto no-scrollbar">
       <div className="flex min-w-max items-center gap-1 rounded-2xl border border-neutral-900 bg-neutral-950/70 p-1 shadow-lg shadow-black/10">
         {FEED_CATEGORIES.map(({ id, label, icon: Icon }) => {
           const active = category === id;
@@ -48,9 +47,32 @@ const FeedCategories = ({ category, onChange }) => (
 
 const Posts = () => {
   const [category, setCategory] = useState("all");
-  const { posts, loading, loadingMore, hasMore, error, loadMoreError, refetch, loadMore, removePost } = usePosts(1, 20, category);
+  const { posts, loading, loadingMore, hasMore, error, loadMoreError, refetch, refresh, loadMore, removePost } = usePosts(1, 20, category);
   const scrollContainerRef = useRef(null);
   const loadMoreRef = useRef(null);
+  const touchStartYRef = useRef(null);
+  const refreshingRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleTouchStart = (event) => {
+    const container = scrollContainerRef.current;
+    touchStartYRef.current = container?.scrollTop <= 0 ? event.touches[0]?.clientY ?? null : null;
+  };
+
+  const handleTouchEnd = async (event) => {
+    const startY = touchStartYRef.current;
+    touchStartYRef.current = null;
+    const endY = event.changedTouches[0]?.clientY;
+    if (startY == null || endY == null || endY - startY < 72 || refreshingRef.current || loading || loadingMore) return;
+    refreshingRef.current = true;
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      refreshingRef.current = false;
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     const sentinel = loadMoreRef.current;
@@ -62,18 +84,18 @@ const Posts = () => {
   }, [hasMore, loadMore]);
 
   return (
-    <div className="flex h-[calc(100dvh-5rem)] w-full overflow-hidden bg-neutral-950 text-neutral-100 md:h-screen">
-      <main className="mx-auto flex h-full w-full min-w-0 max-w-6xl flex-col border-x border-neutral-900/80">
-        <section ref={scrollContainerRef} className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <Headerposts />
+    <div className="flex h-[calc(100dvh-3.5rem)] w-full overflow-hidden bg-neutral-950 text-neutral-100 md:h-screen">
+      <main className="mx-auto flex h-full w-full min-w-0 max-w-[1920px] flex-col">
+        <section ref={scrollContainerRef} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <FeedCategories category={category} onChange={setCategory} />
-          <div className="relative mx-auto w-full max-w-3xl">
+          {refreshing && <div className="sticky top-0 z-40 flex h-10 items-center justify-center gap-2 border-b border-neutral-900 bg-neutral-950/95 text-xs font-medium text-neutral-400 backdrop-blur"><Loader2 size={14} className="animate-spin" /> Refreshing feed...</div>}
+          <div className="relative mx-auto w-full max-w-screen-2xl px-2 sm:px-4 xl:px-6">
             {loading && posts.length > 0 && <div className="pointer-events-none sticky top-0 z-20 h-0.5 overflow-hidden bg-neutral-900"><div className="h-full w-1/3 animate-pulse bg-neutral-500" /></div>}
             {!loading && !error && posts.length > 0 && <div className="flex items-center justify-between px-4 pb-2 pt-5 sm:px-6 sm:pt-6"><span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-600">{FEED_CATEGORIES.find((item) => item.id === category)?.label} feed</span><span className="hidden text-[10px] font-medium text-neutral-700 sm:block">Latest posts</span></div>}
             {loading && posts.length === 0 && <div className="min-h-40" aria-label="Loading feed" />}
             {!loading && error && posts.length === 0 && <div className="mx-3 my-5 flex min-h-56 flex-col items-center justify-center rounded-2xl border border-neutral-900 bg-neutral-950/70 px-5 text-center sm:mx-5"><p className="max-w-sm text-sm leading-6 text-red-400">{error}</p><button type="button" onClick={() => void refetch()} className="mt-4 rounded-full bg-neutral-800 px-5 py-2 text-sm font-medium text-neutral-200 transition hover:bg-neutral-700 active:scale-[0.98]">Try again</button></div>}
             {!loading && !error && posts.length === 0 && <EmptyFeed category={category} />}
-            {posts.length > 0 && <div className="space-y-5 px-2.5 pb-8 pt-2 sm:space-y-6 sm:px-4 sm:pb-10 sm:pt-3 lg:px-6">{posts.map((post, index) => <PostCard key={post.postId} post={post} priority={index < 3} onPostDeleted={removePost} />)}</div>}
+            {posts.length > 0 && <div className="grid grid-cols-1 items-start gap-5 pb-28 pt-3 sm:gap-6 sm:pt-4 lg:grid-cols-2 2xl:grid-cols-3">{posts.map((post, index) => <PostCard key={post.postId} post={post} priority={index < 3} onPostDeleted={removePost} />)}</div>}
             {error && posts.length > 0 && <div className="mx-2.5 my-3 flex items-center justify-center gap-3 rounded-xl border border-red-950/60 bg-red-950/10 px-3 py-3 text-xs text-red-400 sm:mx-4 lg:mx-6"><span>{error}</span><button type="button" onClick={() => void refetch()} className="shrink-0 rounded-full bg-neutral-800 px-3 py-1.5 font-medium text-neutral-200 transition hover:bg-neutral-700">Retry</button></div>}
             {loadMoreError && posts.length > 0 && <div className="mx-2.5 my-3 flex items-center justify-center gap-3 rounded-xl border border-red-950/60 bg-red-950/10 px-3 py-3 text-xs text-red-400 sm:mx-4 lg:mx-6"><span>{loadMoreError}</span><button type="button" onClick={() => void loadMore()} className="shrink-0 rounded-full bg-neutral-800 px-3 py-1.5 font-medium text-neutral-200 transition hover:bg-neutral-700">Retry</button></div>}
             <div ref={loadMoreRef} className="flex min-h-24 items-center justify-center px-4 py-7">{loadingMore && <div className="flex items-center gap-2 rounded-full border border-neutral-900 bg-neutral-950 px-4 py-2 text-xs text-neutral-500"><Loader2 size={14} className="animate-spin" /> Loading more posts...</div>}{!loadingMore && !hasMore && posts.length > 0 && <div className="flex items-center gap-2 text-[11px] text-neutral-700"><span className="h-px w-8 bg-neutral-900" /> You&apos;re all caught up. <span className="h-px w-8 bg-neutral-900" /></div>}</div>

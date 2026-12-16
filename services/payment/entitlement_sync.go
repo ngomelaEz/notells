@@ -10,7 +10,12 @@ func entitlementStatusForSubscription(status string, periodEnd time.Time) string
 	switch status {
 	case PaymentSucceeded, "active", "trialing", "past_due":
 		return "active"
-	case "canceled", "expired":
+	case "canceled":
+		if !periodEnd.IsZero() && periodEnd.After(now) {
+			return "active"
+		}
+		return "revoked"
+	case "expired":
 		return "revoked"
 	default:
 		return "pending"

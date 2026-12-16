@@ -150,6 +150,69 @@ func (s *s3MediaStorage) Put(ctx context.Context, key, path, contentType string)
 	if err != nil { return err }
 	_, err = s.client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key), Body: f, ContentType: aws.String(contentType), ContentLength: aws.Int64(info.Size()), CacheControl: aws.String("private, max-age=31536000, immutable")})
 	if err != nil { observability.MediaStorageFailed("put", err); return fmt.Errorf("upload media to Backblaze B2: %w", err) }
+
+	// Confirm the object is visible in B2 and that the stored byte count matches
+	// the source before the upload handler records it as accepted.
+	head, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		observability.MediaStorageFailed("verify_put", err)
+		return fmt.Errorf("verify uploaded media in Backblaze B2: %w", err)
+	}
+	if err := validateB2ObjectSize(info.Size(), head.ContentLength); err != nil {
+		observability.MediaStorageFailed("verify_put_size", err)
+		return fmt.Errorf("verify uploaded media size in Backblaze B2: %w", err)
+	}
+
+	// A metadata lookup alone does not prove that the object body is readable.
+	// Read one byte back so missing read permission or an unreadable object is
+	// caught before the upload is acknowledged.
+	if err := verifyB2ObjectReadable(ctx, func(ctx context.Context) (io.ReadCloser, error) {
+		out, err := s.client.GetObject(ctx, &s3.GetObjectInput{
+			Bucket: aws.String(s.bucket),
+			Key:    aws.String(key),
+			Range:  aws.String("bytes=0-0"),
+		})
+		if err != nil {
+			return nil, err
+		}
+		return out.Body, nil
+	}); err != nil {
+		observability.MediaStorageFailed("verify_readback", err)
+		return fmt.Errorf("verify uploaded media can be read from Backblaze B2: %w", err)
+	}
+	return nil
+}
+
+func verifyB2ObjectReadable(ctx context.Context, open func(context.Context) (io.ReadCloser, error)) error {
+	body, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	if body == nil {
+		return errors.New("Backblaze B2 returned an empty object body")
+	}
+	defer body.Close()
+	var sample [1]byte
+	n, err := io.ReadFull(body, sample[:])
+	if err != nil {
+		return fmt.Errorf("read back first byte: %w", err)
+	}
+	if n != 1 {
+		return errors.New("Backblaze B2 returned no object data")
+	}
+	return nil
+}
+
+func validateB2ObjectSize(expected int64, actual *int64) error {
+	if actual == nil {
+		return errors.New("Backblaze B2 did not return the stored object size")
+	}
+	if *actual != expected {
+		return fmt.Errorf("stored object size mismatch: expected %d bytes, got %d bytes", expected, *actual)
+	}
 	return nil
 }
 

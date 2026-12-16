@@ -114,6 +114,11 @@ export const PostComposer = () => {
     setLocalError("");
   }, []);
 
+  const handleInput = (event) => {
+    chooseFile(event.currentTarget.files?.[0]);
+    event.currentTarget.value = "";
+  };
+
   const reset = () => {
     setPreviewUrl((current) => {
       if (current?.startsWith("blob:")) URL.revokeObjectURL(current);

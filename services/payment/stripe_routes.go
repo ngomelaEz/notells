@@ -112,10 +112,6 @@ func registerStripeRoutes(r *gin.Engine, s *Server) {
 			c.JSON(200, gin.H{"received": true, "duplicate": true})
 			return
 		}
-		if !claimed {
-			c.JSON(200, gin.H{"received": true, "duplicate": true})
-			return
-		}
 		if err := applyStripeEvent(s, event.Type, event.Data.Object); err != nil {
 			now := time.Now()
 			s.db.Model(&wh).Updates(map[string]any{"status": "failed", "error_message": "error_hash:" + errorHash(err), "processed_at": now})

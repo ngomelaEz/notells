@@ -10,11 +10,12 @@ func MediaRetryDelay(attempts int) time.Duration {
 	}
 
 	const maxDelay = 30 * time.Minute
-	delay := time.Second * time.Duration(1<<(attempts-1))
-	if delay > maxDelay {
+	// Cap before shifting/multiplying so corrupt or unexpectedly large attempt
+	// counts cannot overflow time.Duration.
+	if attempts >= 12 {
 		return maxDelay
 	}
-	return delay
+	return time.Second * time.Duration(1<<(attempts-1))
 }
 
 // MediaJobRetryable determines whether a failed attempt may return to the queue.

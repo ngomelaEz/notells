@@ -37,6 +37,29 @@ func (h *AuthHandler) Register(c *gin.Context) { var input registerInput; if err
 type loginInput struct { Email string `json:"email" binding:"required,email,max=254"`; Password string `json:"password" binding:"required,max=72"` }
 func (h *AuthHandler) Login(c *gin.Context) { var input loginInput; if err := c.ShouldBindJSON(&input); err != nil { c.JSON(400, gin.H{"message": err.Error()}); return }; var user models.User; if err := h.DB.Where("email = ?", strings.ToLower(strings.TrimSpace(input.Email))).First(&user).Error; err != nil { c.JSON(401, gin.H{"message": "invalid credentials"}); return }; if user.PasswordHash == nil || bcrypt.CompareHashAndPassword([]byte(*user.PasswordHash), []byte(input.Password)) != nil { c.JSON(401, gin.H{"message": "invalid credentials"}); return }; if err := h.createSession(c, user); err != nil { c.JSON(500, gin.H{"message": "failed creating session"}); return }; c.JSON(200, gin.H{"message": "login successful"}) }
 func (h *AuthHandler) Me(c *gin.Context) { userID, exists := c.Get("userId"); if !exists { c.JSON(401, gin.H{"message": "unauthorized"}); return }; var user models.User; err := h.DB.Select("id", "username", "email", "profile_picture", "cover_picture", "bio", "city", "country", "status", "allow_followers", "created_at", "updated_at").First(&user, userID).Error; if err != nil { if errors.Is(err, gorm.ErrRecordNotFound) { c.JSON(401, gin.H{"message": "session user not found"}); return }; c.JSON(500, gin.H{"message": "failed to load current user"}); return }; c.JSON(200, gin.H{"data": gin.H{"user": user}}) }
+func (h *AuthHandler) ServiceToken(c *gin.Context) {
+	userID, exists := c.Get("userId")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"message": "unauthorized"})
+		return
+	}
+	var user models.User
+	if err := h.DB.Select("id", "email").First(&user, userID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusUnauthorized, gin.H{"message": "session user not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to issue service token"})
+		return
+	}
+	token, err := services.GenerateServiceToken(user.ID, user.Email, h.Config.JWTSecret)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to issue service token"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"token": token, "tokenType": "Bearer", "expiresIn": int((15 * time.Minute).Seconds())})
+}
+
 func (h *AuthHandler) Logout(c *gin.Context) { h.clearSession(c); c.JSON(200, gin.H{"message": "logged out successfully"}) }
 func validGiftCode(value string) bool { code := strings.ToUpper(strings.TrimSpace(value)); if len(code) != 6 { return false }; for _, r := range code { if (r < 'A' || r > 'Z') && (r < '0' || r > '9') { return false } }; return true }
 func generateOAuthState(secret, mode, giftCode, returnTo string) (string, error) { mode = strings.ToLower(strings.TrimSpace(mode)); if mode != "signup" { mode = "login" }; giftCode = strings.ToUpper(strings.TrimSpace(giftCode)); if !validGiftCode(giftCode) { giftCode = "" }; returnTo = normalizeOAuthReturnTo(returnTo); nonce := make([]byte, 32); if _, err := rand.Read(nonce); err != nil { return "", fmt.Errorf("failed to generate oauth state: %w", err) }; payload := fmt.Sprintf("%d|%s|%s|%s|%s", time.Now().Unix(), mode, giftCode, base64.RawURLEncoding.EncodeToString([]byte(returnTo)), hex.EncodeToString(nonce)); mac := hmac.New(sha256.New, []byte(secret)); _, _ = mac.Write([]byte(payload)); signed := payload + "|" + hex.EncodeToString(mac.Sum(nil)); return base64.RawURLEncoding.EncodeToString([]byte(signed)), nil }
