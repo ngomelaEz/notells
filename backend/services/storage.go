@@ -165,6 +165,44 @@ func (s *s3MediaStorage) Put(ctx context.Context, key, path, contentType string)
 		observability.MediaStorageFailed("verify_put_size", err)
 		return fmt.Errorf("verify uploaded media size in Backblaze B2: %w", err)
 	}
+
+	// A metadata lookup alone does not prove that the object body is readable.
+	// Read one byte back so missing read permission or an unreadable object is
+	// caught before the upload is acknowledged.
+	if err := verifyB2ObjectReadable(ctx, func(ctx context.Context) (io.ReadCloser, error) {
+		out, err := s.client.GetObject(ctx, &s3.GetObjectInput{
+			Bucket: aws.String(s.bucket),
+			Key:    aws.String(key),
+			Range:  aws.String("bytes=0-0"),
+		})
+		if err != nil {
+			return nil, err
+		}
+		return out.Body, nil
+	}); err != nil {
+		observability.MediaStorageFailed("verify_readback", err)
+		return fmt.Errorf("verify uploaded media can be read from Backblaze B2: %w", err)
+	}
+	return nil
+}
+
+func verifyB2ObjectReadable(ctx context.Context, open func(context.Context) (io.ReadCloser, error)) error {
+	body, err := open(ctx)
+	if err != nil {
+		return err
+	}
+	if body == nil {
+		return errors.New("Backblaze B2 returned an empty object body")
+	}
+	defer body.Close()
+	var sample [1]byte
+	n, err := io.ReadFull(body, sample[:])
+	if err != nil {
+		return fmt.Errorf("read back first byte: %w", err)
+	}
+	if n != 1 {
+		return errors.New("Backblaze B2 returned no object data")
+	}
 	return nil
 }
 
