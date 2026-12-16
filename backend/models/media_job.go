@@ -9,6 +9,7 @@ type MediaJob struct {
     Status string `json:"status"`
     Attempts int `json:"attempts"`
     LockedAt *time.Time `json:"-"`
+    NextAttemptAt *time.Time `gorm:"index" json:"-"`
     Error string `json:"-"`
     CreatedAt time.Time `json:"createdAt"`
     UpdatedAt time.Time `json:"updatedAt"`
