@@ -150,6 +150,31 @@ func (s *s3MediaStorage) Put(ctx context.Context, key, path, contentType string)
 	if err != nil { return err }
 	_, err = s.client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key), Body: f, ContentType: aws.String(contentType), ContentLength: aws.Int64(info.Size()), CacheControl: aws.String("private, max-age=31536000, immutable")})
 	if err != nil { observability.MediaStorageFailed("put", err); return fmt.Errorf("upload media to Backblaze B2: %w", err) }
+
+	// Confirm the object is visible in B2 and that the stored byte count matches
+	// the source before the upload handler records it as accepted.
+	head, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		observability.MediaStorageFailed("verify_put", err)
+		return fmt.Errorf("verify uploaded media in Backblaze B2: %w", err)
+	}
+	if err := validateB2ObjectSize(info.Size(), head.ContentLength); err != nil {
+		observability.MediaStorageFailed("verify_put_size", err)
+		return fmt.Errorf("verify uploaded media size in Backblaze B2: %w", err)
+	}
+	return nil
+}
+
+func validateB2ObjectSize(expected int64, actual *int64) error {
+	if actual == nil {
+		return errors.New("Backblaze B2 did not return the stored object size")
+	}
+	if *actual != expected {
+		return fmt.Errorf("stored object size mismatch: expected %d bytes, got %d bytes", expected, *actual)
+	}
 	return nil
 }
 
