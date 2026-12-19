@@ -11,7 +11,9 @@ export const CROP_RATIOS = [
   { id: "original", label: "Original", value: null },
   { id: "square", label: "1:1", value: 1 },
   { id: "portrait", label: "4:5", value: 4 / 5 },
+  { id: "three-four", label: "3:4", value: 3 / 4 },
   { id: "landscape", label: "16:9", value: 16 / 9 },
+  { id: "story", label: "9:16", value: 9 / 16 },
 ];
 
 export const DEFAULT_EDITS = {
@@ -22,6 +24,8 @@ export const DEFAULT_EDITS = {
   rotation: 0,
   flipX: false,
   crop: "original",
+  cropX: 50,
+  cropY: 50,
 };
 
 const MAX_VIDEO_OUTPUT_SIZE = 100 * 1024 * 1024;
@@ -41,7 +45,7 @@ export const getMediaStyle = (edits) => {
     transformOrigin: "center center",
     transition: "filter 180ms ease, transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), aspect-ratio 220ms ease",
     willChange: "filter, transform",
-    ...(displayRatio ? { aspectRatio: String(displayRatio), objectFit: "cover" } : {}),
+    ...(displayRatio ? { aspectRatio: String(displayRatio), objectFit: "cover", objectPosition: `${edits.cropX ?? 50}% ${edits.cropY ?? 50}%` } : {}),
   };
 };
 
@@ -71,8 +75,12 @@ export const exportEditedImage = async (file, edits) => {
       }
     }
 
-    const sourceX = (image.naturalWidth - cropWidth) / 2;
-    const sourceY = (image.naturalHeight - cropHeight) / 2;
+    const maxSourceX = Math.max(0, image.naturalWidth - cropWidth);
+    const maxSourceY = Math.max(0, image.naturalHeight - cropHeight);
+    const cropX = Math.min(100, Math.max(0, Number(edits.cropX ?? 50))) / 100;
+    const cropY = Math.min(100, Math.max(0, Number(edits.cropY ?? 50))) / 100;
+    const sourceX = maxSourceX * cropX;
+    const sourceY = maxSourceY * cropY;
     const orientedWidth = quarterTurn ? cropHeight : cropWidth;
     const orientedHeight = quarterTurn ? cropWidth : cropHeight;
 
