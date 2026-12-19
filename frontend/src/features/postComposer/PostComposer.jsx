@@ -379,7 +379,7 @@ export const PostComposer = () => {
       <main className="flex h-dvh min-h-0 flex-col overflow-hidden bg-neutral-950 text-white">
         <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-neutral-950/95 px-3 backdrop-blur-xl sm:h-16 sm:px-5">
           <button type="button" onClick={cancelEditor} disabled={editing} className={`flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white ${editorButton}`}>
-            <ChevronLeft size={20} /> <span>Cancel</span>
+            <ChevronLeft size={20} /> <span>Back</span>
           </button>
           <h1 className="text-[15px] font-bold sm:text-[16px]">Edit {kind === "video" ? "video" : "photo"}</h1>
           <button type="button" onClick={applyEdits} disabled={editing} className={`flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-bold text-black shadow-sm hover:bg-white/90 ${editorButton}`}>
