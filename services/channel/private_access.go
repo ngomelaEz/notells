@@ -57,7 +57,7 @@ func privateChannelAccess(db *gorm.DB, c *gin.Context, ch Channel) bool {
 		return false
 	}
 	if ch.OwnerID == uid {
-		return true
+		return privateChannelReadAllowed(ch.OwnerID, uid, false)
 	}
 
 	var teamCount int64
@@ -72,19 +72,58 @@ func privateChannelAccess(db *gorm.DB, c *gin.Context, ch Channel) bool {
 	}
 
 	var membershipCount int64
-	now := time.Now().UTC()
 	if err := db.Model(&ChannelMember{}).
-		Where("channel_id = ? AND user_id = ? AND status = ? AND membership_type IN ? AND (expires_at IS NULL OR expires_at > ?)",
-			ch.ID, uid, "ACTIVE", []MembershipType{MembershipTeam, MembershipSubscriber}, now).
+		Where("channel_id = ? AND user_id = ? AND status = ? AND membership_type = ?",
+			ch.ID, uid, "ACTIVE", MembershipTeam).
 		Count(&membershipCount).Error; err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"message": "failed to verify channel membership"})
 		return false
 	}
-	return membershipCount > 0
+	return privateChannelReadAllowed(ch.OwnerID, uid, teamCount > 0 || membershipCount > 0)
+}
+
+// privateChannelReadAllowed is the policy predicate shared by the middleware
+// and its unit tests.
+func privateChannelReadAllowed(ownerID, requestUserID uint64, isActiveTeamMember bool) bool {
+	return requestUserID != 0 && (ownerID == requestUserID || isActiveTeamMember)
+}
+
+// privateMediaAccess also permits an active subscriber to view subscriber-only
+// media on a channel they can otherwise access.
+func privateMediaAccess(db *gorm.DB, c *gin.Context, ch Channel) bool {
+	uid := userID(c)
+	if uid == 0 {
+		return false
+	}
+	if ch.OwnerID == uid {
+		return true
+	}
+	var teamCount int64
+	if err := db.Model(&ChannelTeamMember{}).Where("channel_id = ? AND user_id = ? AND status = ?", ch.ID, uid, "ACTIVE").Count(&teamCount).Error; err != nil {
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"message": "failed to verify channel access"})
+		return false
+	}
+	if teamCount > 0 {
+		return true
+	}
+	var memberTeamCount int64
+	if err := db.Model(&ChannelMember{}).Where("channel_id = ? AND user_id = ? AND membership_type = ? AND status = ?", ch.ID, uid, MembershipTeam, "ACTIVE").Count(&memberTeamCount).Error; err != nil {
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"message": "failed to verify channel membership"})
+		return false
+	}
+	if memberTeamCount > 0 {
+		return true
+	}
+	var subscriberCount int64
+	if err := db.Model(&ChannelMember{}).Where("channel_id = ? AND user_id = ? AND membership_type = ? AND status = ? AND (expires_at IS NULL OR expires_at > ?)", ch.ID, uid, MembershipSubscriber, "ACTIVE", time.Now().UTC()).Count(&subscriberCount).Error; err != nil {
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"message": "failed to verify subscriber entitlement"})
+		return false
+	}
+	return subscriberCount > 0
 }
 
 // channelReadAccess hides private and inactive channels from users without
-// membership, returning 404 to avoid confirming that a private channel exists.
+// owner/team membership, returning 404 to avoid confirming that a private channel exists.
 func channelReadAccess(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Internal service endpoints authenticate independently with a service key.
