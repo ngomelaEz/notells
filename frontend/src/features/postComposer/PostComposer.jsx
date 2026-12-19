@@ -72,6 +72,8 @@ export const PostComposer = () => {
   const [dragActive, setDragActive] = useState(false);
   const [localError, setLocalError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const [uploadStage, setUploadStage] = useState("");
   const [editorTab, setEditorTab] = useState("Adjust");
   const [edits, setEdits] = useState(DEFAULT_EDITS);
   const [editing, setEditing] = useState(false);
@@ -267,11 +269,19 @@ export const PostComposer = () => {
     let postId = pendingPostId;
     try {
       setUploading(true);
+      setUploadProgress(0);
+      setUploadStage(postId ? "Finishing music attachment" : "Uploading your media");
 
       // Once the post exists, retries must resume music attachment rather than
       // uploading the main media and creating a duplicate post.
       if (!postId) {
-        const response = await uploadAPI.uploadMedia(file);
+        const response = await uploadAPI.uploadMedia(file, {
+          onUploadProgress: (event) => {
+            if (event.total > 0) setUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+          },
+        });
+        setUploadProgress(100);
+        setUploadStage("Publishing your post");
         if (!response?.url) throw new Error("Media upload failed.");
         const mediaUrl = response.url.startsWith("http")
           ? response.url
@@ -285,10 +295,17 @@ export const PostComposer = () => {
       }
 
       if (music) {
+        setUploadProgress(0);
+        setUploadStage("Adding music");
         if (music.source === "local" && music.file) {
           let uploadId = pendingMusicUploadId;
           if (!uploadId) {
-            const musicResponse = await uploadAPI.uploadMedia(music.file);
+            const musicResponse = await uploadAPI.uploadMedia(music.file, {
+              onUploadProgress: (event) => {
+                if (event.total > 0) setUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+              },
+            });
+            setUploadProgress(100);
             if (!musicResponse?.uploadId) throw new Error("Music upload completed without an upload ID.");
             uploadId = musicResponse.uploadId;
             setPendingMusicUploadId(uploadId);
@@ -301,8 +318,11 @@ export const PostComposer = () => {
       }
 
       setPendingPostId(null);
+      setUploadStage("Published successfully");
+      setUploadProgress(100);
       navigate("/");
     } catch (shareError) {
+      setUploadStage(postId ? "Post published — music needs retry" : "Upload interrupted");
       setLocalError(postId
         ? "Your post is already published, but music attachment did not finish. Tap Share to retry music attachment without creating a duplicate post."
         : (shareError.message || "Failed to publish post."));
@@ -467,7 +487,19 @@ export const PostComposer = () => {
               <select value={visibility} onChange={(event) => setVisibility(event.target.value)} disabled={uploading || loading} className="mt-2 w-full rounded-2xl border border-white/10 bg-white/[0.05] p-3 text-sm text-white outline-none focus:border-white/30">
                 <option value="public">Public</option><option value="followers">Followers</option><option value="subscribers">Subscribers</option><option value="selected">Selected users</option><option value="private">Only me</option>
               </select>
-              <button type="button" onClick={handleShare} disabled={uploading || loading} className={`mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} {uploading ? "Uploading..." : loading ? "Publishing..." : "Share post"}</button>
+              {uploading && (
+                <div role="status" aria-live="polite" className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                  <div className="flex items-center justify-between gap-3 text-xs font-semibold text-white/80">
+                    <span className="flex min-w-0 items-center gap-2"><Loader2 size={14} className="shrink-0 animate-spin" /> <span className="truncate">{uploadStage || "Working…"}</span></span>
+                    {uploadProgress !== null && <span className="shrink-0 tabular-nums text-white/55">{uploadProgress}%</span>}
+                  </div>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
+                    <div className={`h-full rounded-full bg-white transition-[width] duration-200 ${uploadProgress === null ? "w-1/3 animate-pulse" : ""}`} style={uploadProgress === null ? undefined : { width: `${uploadProgress}%` }} />
+                  </div>
+                  <p className="mt-2 text-[10px] leading-4 text-white/40">Keep Notell open while your media is being sent.</p>
+                </div>
+              )}
+              <button type="button" onClick={() => { setUploadProgress(null); setUploadStage(""); handleShare(); }} disabled={uploading || loading} className={`mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} {uploading ? "Uploading..." : loading ? "Publishing..." : "Share post"}</button>
             </div>
           </div>
         </section>
