@@ -73,8 +73,8 @@ func privateChannelAccess(db *gorm.DB, c *gin.Context, ch Channel) bool {
 
 	var membershipCount int64
 	if err := db.Model(&ChannelMember{}).
-		Where("channel_id = ? AND user_id = ? AND status = ? AND membership_type = ?",
-			ch.ID, uid, "ACTIVE", MembershipTeam).
+		Where("channel_id = ? AND user_id = ? AND status = ? AND membership_type = ? AND (expires_at IS NULL OR expires_at > ?)",
+			ch.ID, uid, "ACTIVE", MembershipTeam, time.Now().UTC()).
 		Count(&membershipCount).Error; err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"message": "failed to verify channel membership"})
 		return false
@@ -127,7 +127,7 @@ func privateMediaAccess(db *gorm.DB, c *gin.Context, ch Channel) bool {
 func channelReadAccess(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Internal service endpoints authenticate independently with a service key.
-		if strings.HasPrefix(c.FullPath(), "/v1/internal/") {
+		if strings.HasPrefix(c.FullPath(), "/v1/internal/") || strings.HasSuffix(c.FullPath(), "/team/invitations/:invitationId/accept") {
 			c.Next()
 			return
 		}
