@@ -269,7 +269,7 @@ export const PostComposer = () => {
     let postId = pendingPostId;
     try {
       setUploading(true);
-      setUploadProgress(0);
+      setUploadProgress(null);
       setUploadStage(postId ? "Finishing music attachment" : "Uploading your media");
 
       // Once the post exists, retries must resume music attachment rather than
@@ -295,8 +295,8 @@ export const PostComposer = () => {
       }
 
       if (music) {
-        setUploadProgress(0);
-        setUploadStage("Adding music");
+        setUploadProgress(null);
+        setUploadStage(music.source === "cloud" ? "Saving music details" : "Uploading music");
         if (music.source === "local" && music.file) {
           let uploadId = pendingMusicUploadId;
           if (!uploadId) {
@@ -314,6 +314,7 @@ export const PostComposer = () => {
           setPendingMusicUploadId(null);
         } else if (music.source === "cloud") {
           await postsAPI.setMusic(postId, { source: "cloud", trackId: music.id, provider: music.provider, startSec: music.startSec ?? 0, endSec: music.endSec ?? 0, volume: music.volume ?? 1 });
+          setUploadProgress(100);
         }
       }
 
@@ -499,7 +500,7 @@ export const PostComposer = () => {
                   <p className="mt-2 text-[10px] leading-4 text-white/40">Keep Notell open while your media is being sent.</p>
                 </div>
               )}
-              <button type="button" onClick={() => { setUploadProgress(null); setUploadStage(""); handleShare(); }} disabled={uploading || loading} className={`mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} {uploading ? "Uploading..." : loading ? "Publishing..." : "Share post"}</button>
+              <button type="button" onClick={handleShare} disabled={uploading || loading} className={`mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} {uploading ? "Uploading..." : loading ? "Publishing..." : "Share post"}</button>
             </div>
           </div>
         </section>
