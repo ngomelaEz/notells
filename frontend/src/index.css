@@ -408,3 +408,168 @@ article video {
     animation-duration: 0.01ms !important;
   }
 }
+
+
+/* Mobile-first editor correction: isolate the workspace and keep the crop frame steady. */
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > header {
+  position: relative;
+  z-index: 40;
+  flex: 0 0 3.5rem;
+  height: 3.5rem;
+  min-height: 3.5rem;
+  background: #050505;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section {
+  min-height: 0;
+  height: auto;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child {
+  position: relative;
+  z-index: 0;
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+  overflow: hidden;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child > div[aria-label="Drag photo to reposition crop"] {
+  flex: 0 0 auto;
+  touch-action: none;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #080808;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child > div[aria-label="Drag photo to reposition crop"] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child {
+  position: relative;
+  z-index: 20;
+  flex: 0 0 auto;
+  max-height: 34dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem 0.6rem max(0.45rem, env(safe-area-inset-bottom));
+  margin-top: 0;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 24px rgba(0,0,0,0.28);
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child > div:first-child {
+  gap: 0.28rem;
+  margin-bottom: 0.3rem;
+  padding: 0.15rem 0.1rem 0.4rem;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child > div:first-child > button {
+  min-width: max-content;
+  min-height: 1.75rem;
+  height: 1.75rem;
+  padding: 0.2rem 0.58rem;
+  font-size: 0.56rem;
+  letter-spacing: 0.02em;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child label {
+  min-height: 0;
+  padding: 0.45rem 0.58rem;
+  border-radius: 0.7rem;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child label input[type="range"] {
+  height: 0.85rem;
+  margin-top: 0.2rem;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child button.group {
+  width: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.04rem;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child button.group > div {
+  width: 2.45rem;
+  height: 2.45rem;
+  border-width: 1px;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child button.group > span {
+  max-width: 2.5rem;
+  margin-top: 0.12rem;
+  font-size: 0.48rem;
+}
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child button:focus-visible,
+main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > header button:focus-visible {
+  outline: 2px solid rgba(255,255,255,0.7);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child {
+    max-height: 36dvh;
+    padding-inline: 0.5rem;
+  }
+}
+
+
+/* Compact touch targets without enlarging the editor's control surface. */
+main.bg-black.text-white > section > div:last-child button:not(.group) {
+  min-height: 1.8rem;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.62rem;
+  border-radius: 0.75rem;
+}
+main.bg-black.text-white > section > div:last-child button[aria-pressed="true"] {
+  min-height: 1.75rem;
+}
+main.bg-black.text-white > section > div:last-child button.group {
+  width: 2.7rem;
+  min-width: 2.7rem;
+}
+main.bg-black.text-white > section > div:last-child button.group > div {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+main.bg-black.text-white > section > div:last-child label {
+  padding: 0.42rem 0.55rem;
+  border-radius: 0.7rem;
+}
+main.bg-black.text-white > section > div:last-child label input[type="range"] {
+  height: 0.85rem;
+  margin-top: 0.2rem;
+}
+main.bg-black.text-white > section > div:last-child .min-w-\[78px\] {
+  min-width: 3.4rem;
+  padding: 0.45rem 0.55rem;
+  gap: 0.25rem;
+  border-radius: 0.8rem;
+}
+main.bg-black.text-white > section > div:last-child .min-w-\[78px\] svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 640px) {
+  main.bg-black.text-white > section > div:last-child {
+    max-height: 36dvh;
+    padding-inline: 0.5rem;
+  }
+  main.bg-black.text-white > section > div:last-child button:not(.group) {
+    min-height: 1.7rem;
+    padding: 0.3rem 0.52rem;
+    font-size: 0.58rem;
+  }
+}
