@@ -14,8 +14,8 @@ export const uploadAPI = {
         {
           headers:{
             "Content-Type":"multipart/form-data",
-            onUploadProgress: options.onUploadProgress,
           },
+          onUploadProgress: options.onUploadProgress,
         }
       );
     return response.data;
