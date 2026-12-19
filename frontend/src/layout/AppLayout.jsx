@@ -5,7 +5,6 @@ import { useAuth } from "../context/AuthContext";
 import { mainNavigation } from "../config/navigation.config";
 import { paymentAPI } from "../services/payment/paymentApi";
 import MobileDrawer from "../components/navigation/MobileDrawer";
-import MobileNavbar from "../components/navigation/MobileNavigation";
 import UserMenu from "../components/navigation/UserMenu";
 import NotificationsPanel from "../components/NotificationsPanel";
 import { useNotifications } from "../hooks/useNotifications";
@@ -29,6 +28,11 @@ export default function AppLayout() {
   }, [user?.id]);
 
   const desktopItems = mainNavigation.filter(({ showIn }) => showIn.includes("desktop"));
+  const isComposerRoute = pathname === "/create-post";
+
+  if (isComposerRoute) {
+    return <div className="min-h-dvh w-full overflow-x-hidden bg-neutral-950 text-neutral-100"><Outlet /></div>;
+  }
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100">
@@ -75,9 +79,8 @@ export default function AppLayout() {
               {notificationsOpen && <NotificationsPanel notifications={notifications.notifications} unreadCount={notifications.unreadCount} loading={notifications.loading} error={notifications.error} onMarkRead={notifications.markRead} onMarkAllRead={notifications.markAllRead}/>}
             </div>
           </header>
-          <main className="flex min-h-[calc(100vh-3.5rem)] w-full min-w-0 pb-24 md:pb-6"><Outlet /></main>
+          <main className="flex min-h-[calc(100vh-3.5rem)] w-full min-w-0 pb-6"><Outlet /></main>
         </div>
-        <MobileNavbar />
         <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       </div>
     </div>
