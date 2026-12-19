@@ -73,6 +73,8 @@ const editorButton = `${pressable} disabled:opacity-50`;
 export const PostComposer = () => {
   const navigate = useNavigate();
   const inputRef = useRef(null);
+  const cropFrameRef = useRef(null);
+  const cropDragRef = useRef(null);
   const editSnapshotRef = useRef(DEFAULT_EDITS);
   const trimSnapshotRef = useRef({ start: 0, end: 0 });
   const { createPost, loading, error } = usePostActions();
@@ -186,6 +188,30 @@ export const PostComposer = () => {
   };
 
   const updateEdit = (key, value) => setEdits((current) => ({ ...current, [key]: value }));
+
+  const startCropDrag = (event) => {
+    if (kind !== "image" || edits.crop === "original" || compareOriginal || editing) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    cropDragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, cropX: edits.cropX ?? 50, cropY: edits.cropY ?? 50, width: rect.width, height: rect.height };
+  };
+
+  const moveCropDrag = (event) => {
+    const drag = cropDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    const cropX = Math.max(0, Math.min(100, drag.cropX - ((event.clientX - drag.startX) / drag.width) * 100));
+    const cropY = Math.max(0, Math.min(100, drag.cropY - ((event.clientY - drag.startY) / drag.height) * 100));
+    setEdits((current) => ({ ...current, cropX, cropY }));
+  };
+
+  const endCropDrag = (event) => {
+    if (cropDragRef.current?.pointerId !== event.pointerId) return;
+    cropDragRef.current = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  };
 
   const autoFix = () => {
     if (kind !== "image") return;
@@ -368,12 +394,17 @@ export const PostComposer = () => {
 
   const displayError = localError || error;
   const mediaStyle = getMediaStyle(edits);
+  const cropRatio = CROP_RATIOS.find((item) => item.id === edits.crop)?.value ?? null;
+  const activeCropRatio = compareOriginal ? null : cropRatio;
+  const cropFrameStyle = activeCropRatio
+    ? { width: `min(94vw, calc(66dvh * ${activeCropRatio}))`, aspectRatio: String(activeCropRatio), maxWidth: "94vw", maxHeight: "66dvh" }
+    : { maxWidth: "94vw", maxHeight: "66dvh" };
   const imageHasEdits = kind === "image" && editsChanged(edits);
 
   if (step === "edit") {
     return (
-      <main className="min-h-[calc(100vh-64px)] bg-black text-white">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/10 bg-black/95 px-3 backdrop-blur-xl sm:h-16 sm:px-4">
+      <main className="fixed inset-0 z-[100] flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-black text-white">
+        <header className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-black px-3 sm:px-4">
           <button type="button" onClick={cancelEditor} disabled={editing} className={`flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white ${editorButton}`}>
             <ChevronLeft size={20} /> <span>Cancel</span>
           </button>
@@ -385,22 +416,41 @@ export const PostComposer = () => {
 
         {displayError && <div role="alert" className="mx-auto max-w-3xl px-4 pt-3 text-sm font-medium text-red-300">{displayError}</div>}
 
-        <section className="mx-auto flex min-h-[calc(100vh-56px)] w-full max-w-3xl flex-col px-0 pb-3 sm:min-h-[calc(100vh-64px)] sm:px-3 sm:pb-4">
-          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black sm:mt-3 sm:rounded-[28px] sm:ring-1 sm:ring-white/10">
+        <section className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden px-0 sm:px-3">
+          <div className="relative z-0 flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black sm:mt-2 sm:rounded-[22px]">
             {kind === "video" ? (
               <MediaVideoPlayer src={previewUrl} onLoadedMetadata={handleVideoMetadata} className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={mediaStyle} />
             ) : (
-              <img src={previewUrl} alt="Editing preview" className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={compareOriginal ? undefined : mediaStyle} />
+              <div
+                ref={cropFrameRef}
+                onPointerDown={startCropDrag}
+                onPointerMove={moveCropDrag}
+                onPointerUp={endCropDrag}
+                onPointerCancel={endCropDrag}
+                className={`relative flex shrink-0 items-center justify-center overflow-hidden ${activeCropRatio ? "touch-none cursor-grab active:cursor-grabbing" : ""}`}
+                style={cropFrameStyle}
+                aria-label={activeCropRatio ? "Drag photo to reposition crop" : "Photo preview"}
+              >
+                <img
+                  src={previewUrl}
+                  alt="Editing preview"
+                  draggable="false"
+                  className={activeCropRatio ? "block h-full w-full select-none" : "block max-h-[66dvh] max-w-[94vw] select-none object-contain"}
+                  style={compareOriginal ? { objectFit: "contain" } : activeCropRatio
+                    ? { ...mediaStyle, width: "100%", height: "100%", objectFit: "cover", objectPosition: `${edits.cropX ?? 50}% ${edits.cropY ?? 50}%` }
+                    : mediaStyle}
+                />
+              </div>
             )}
             {kind === "image" && (
-              <button type="button" onClick={() => setCompareOriginal((value) => !value)} aria-pressed={compareOriginal} className={`absolute right-3 top-3 flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-white backdrop-blur ${compareOriginal ? "bg-white text-black" : "bg-black/65 hover:bg-black/85"} ${editorButton}`}>
+              <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => setCompareOriginal((value) => !value)} aria-pressed={compareOriginal} className={`absolute right-3 top-3 flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-white backdrop-blur ${compareOriginal ? "bg-white text-black" : "bg-black/65 hover:bg-black/85"} ${editorButton}`}>
                 <Eye size={14} /> {compareOriginal ? "Original view" : "Compare original"}
               </button>
             )}
-            <button type="button" onClick={autoFix} disabled={editing || kind !== "image"} aria-label="Auto fix" className={`absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/65 px-3 py-2 text-xs font-bold text-white backdrop-blur hover:bg-black/85 ${editorButton}`}><Sparkles size={14} /> Auto Fix</button>
+            <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={autoFix} disabled={editing || kind !== "image"} aria-label="Auto fix" className={`absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/65 px-3 py-2 text-xs font-bold text-white backdrop-blur hover:bg-black/85 ${editorButton}`}><Sparkles size={14} /> Auto Fix</button>
           </div>
 
-          <div className="border-t border-white/10 bg-black px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2 sm:mt-3 sm:rounded-[24px] sm:border sm:bg-neutral-900 sm:p-3">
+          <div className="relative z-20 max-h-[34dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-white/10 bg-neutral-950 px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-1.5 sm:mt-2 sm:rounded-[20px] sm:border sm:bg-neutral-900 sm:p-2.5">
             <div className="mb-2 flex gap-1 overflow-x-auto border-b border-white/10 pb-2 sm:mb-3 sm:border-0 sm:pb-0" role="tablist" aria-label="Editor tools">
               {EDITOR_TABS.map((tab) => {
                 const disabled = kind === "video" ? tab !== "Trim" : tab === "Trim";
@@ -479,7 +529,8 @@ export const PostComposer = () => {
                   );
                 })}
                 {edits.crop !== "original" && (
-                  <div className="mt-3 grid w-full gap-3 rounded-2xl bg-white/[0.04] p-3 sm:grid-cols-2">
+                  <div className="mt-2 grid w-full gap-2 rounded-xl bg-white/[0.035] p-2 sm:grid-cols-2">
+                    <p className="sm:col-span-2 text-[10px] text-white/55">Drag the photo in the preview to position your crop, or fine-tune it below.</p>
                     <label className="block text-[11px] font-semibold text-white/65">
                       Horizontal position <span className="float-right tabular-nums text-white">{edits.cropX ?? 50}%</span>
                       <input aria-label="Crop horizontal position" type="range" min="0" max="100" value={edits.cropX ?? 50} onChange={(event) => updateEdit("cropX", Number(event.target.value))} disabled={editing} className="mt-2 w-full accent-white" />
@@ -507,7 +558,7 @@ export const PostComposer = () => {
           </div>
 
           {kind === "video" && <p className="px-3 pt-2 text-center text-[10px] text-white/40 sm:text-[11px]">Video editing currently supports local trimming only. Other image-only tools are disabled so the published file always matches the editor.</p>}
-          {kind === "image" && <p className="px-3 pt-2 text-center text-[10px] text-white/35 sm:text-[11px]">Edits are rendered locally only when you press Done. Cancel keeps the current media unchanged.</p>}
+          {kind === "image" && <p className="shrink-0 px-3 py-1 text-center text-[9px] text-white/35">Drag to position · Done applies changes · Cancel discards them</p>}
         </section>
       </main>
     );
