@@ -1,3 +1,3 @@
-import { PostComposerMusic } from "../features/postComposer/PostComposerMusic";
+import { PostComposer } from "../features/postComposer/PostComposer";
 
-export const CreatePost = () => <PostComposerMusic />;
+export const CreatePost = () => <PostComposer />;
