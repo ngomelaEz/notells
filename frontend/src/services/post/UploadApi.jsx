@@ -2,7 +2,7 @@ import API from "../../utils/api"
 
 
 export const uploadAPI = {
-  uploadMedia: async(file)=>{
+  uploadMedia: async (file, options = {}) => {
     const formData = new FormData();
 
 
@@ -15,6 +15,7 @@ export const uploadAPI = {
           headers:{
             "Content-Type":"multipart/form-data",
           },
+          onUploadProgress: options.onUploadProgress,
         }
       );
     return response.data;
