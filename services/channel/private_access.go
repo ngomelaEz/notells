@@ -49,8 +49,8 @@ func optionalAuth(secret string) gin.HandlerFunc {
 	}
 }
 
-// privateChannelAccess grants private channel reads only to the owner,
-// active team members, or active subscribers. Followers alone do not qualify.
+// privateChannelAccess grants private channel reads only to the owner and
+// active team members. Followers and subscribers cannot self-grant access.
 func privateChannelAccess(db *gorm.DB, c *gin.Context, ch Channel) bool {
 	uid := userID(c)
 	if uid == 0 {
