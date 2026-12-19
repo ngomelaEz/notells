@@ -33,12 +33,19 @@ export default function ChannelDetailPage() {
   }, [id]);
 
   const follow = async () => {
+    if (followBusy) return;
+    setFollowBusy(true);
+    setError("");
     try {
       if (following) await channelAPI.unfollow(id);
       else await channelAPI.follow(id);
-      setFollowing((value) => !value);
+      const nextMembership = await channelAPI.membership(id);
+      setMembership(nextMembership);
+      setFollowing(Boolean(nextMembership.following));
     } catch (e) {
       setError(getApiErrorMessage(e, "Could not update channel follow."));
+    } finally {
+      setFollowBusy(false);
     }
   };
 
