@@ -47,7 +47,9 @@ const editsChanged = (edits) =>
   edits.flipX ||
   edits.crop !== "original" ||
   edits.cropX !== 50 ||
-  edits.cropY !== 50;
+  edits.cropY !== 50 ||
+  edits.cropWidth !== 80 ||
+  edits.cropHeight !== 80;
 
 const formatBytes = (value) => {
   const bytes = Math.max(0, Number(value) || 0);
@@ -95,6 +97,8 @@ export const PostComposer = () => {
   const [edits, setEdits] = useState(DEFAULT_EDITS);
   const [editing, setEditing] = useState(false);
   const [compareOriginal, setCompareOriginal] = useState(false);
+  const cropStageRef = useRef(null);
+  const cropDragRef = useRef(null);
   const [trimDuration, setTrimDuration] = useState(0);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
@@ -213,7 +217,6 @@ export const PostComposer = () => {
     const next = Math.max(0, Math.min(Number(value) || 0, Math.max(0, trimEnd - 0.1)));
     setTrimStart(Math.min(next, Math.max(0, trimDuration - 0.1)));
   };
-
   const updateTrimEnd = (value) => {
     const next = Math.min(trimDuration, Math.max(Number(value) || 0, trimStart + 0.1));
     setTrimEnd(next);
@@ -372,25 +375,53 @@ export const PostComposer = () => {
 
   if (step === "edit") {
     return (
-      <main className="min-h-[calc(100vh-64px)] bg-black text-white">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/10 bg-black/95 px-3 backdrop-blur-xl sm:h-16 sm:px-4">
+      <main className="fixed inset-0 z-[60] flex h-[100dvh] w-full flex-col overflow-hidden overscroll-none bg-neutral-950 text-white">
+        <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-neutral-950 px-3 sm:px-5">
           <button type="button" onClick={cancelEditor} disabled={editing} className={`flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white ${editorButton}`}>
-            <ChevronLeft size={20} /> <span>Cancel</span>
+            <ChevronLeft size={20} /> <span>Back</span>
           </button>
-          <h1 className="text-[15px] font-bold sm:text-[16px]">Edit {kind === "video" ? "video" : "photo"}</h1>
           <button type="button" onClick={applyEdits} disabled={editing} className={`flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-bold text-black shadow-sm hover:bg-white/90 ${editorButton}`}>
-            {editing ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {editing ? "Rendering" : "Done"}
+            {editing ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {editing ? "Rendering" : "Share"}
           </button>
         </header>
 
-        {displayError && <div role="alert" className="mx-auto max-w-3xl px-4 pt-3 text-sm font-medium text-red-300">{displayError}</div>}
+        {displayError && <div role="alert" className="pointer-events-none absolute left-3 right-3 top-16 z-40 mx-auto max-w-3xl rounded-xl border border-red-400/20 bg-neutral-900/95 px-3 py-2 text-sm font-medium text-red-300 shadow-lg">{displayError}</div>}
 
-        <section className="mx-auto flex min-h-[calc(100vh-56px)] w-full max-w-3xl flex-col px-0 pb-3 sm:min-h-[calc(100vh-64px)] sm:px-3 sm:pb-4">
-          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black sm:mt-3 sm:rounded-[28px] sm:ring-1 sm:ring-white/10">
+        <section className="flex min-h-0 w-full flex-1 flex-col gap-2 overflow-hidden p-2">
+          <div
+            ref={cropStageRef}
+            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl ring-1 ring-white/[0.03]"
+            onPointerMove={(event) => {
+              const drag = cropDragRef.current;
+              if (!drag || editorTab !== "Crop" || editing || compareOriginal) return;
+              const rect = cropStageRef.current?.getBoundingClientRect();
+              if (!rect) return;
+              const dx = event.clientX - drag.x;
+              const dy = event.clientY - drag.y;
+              drag.x = event.clientX;
+              drag.y = event.clientY;
+              updateEdit("cropX", Math.max(0, Math.min(100, (edits.cropX ?? 50) - (dx / rect.width) * 100)));
+              updateEdit("cropY", Math.max(0, Math.min(100, (edits.cropY ?? 50) - (dy / rect.height) * 100)));
+            }}
+            onPointerUp={(event) => { cropDragRef.current = null; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
+            onPointerCancel={() => { cropDragRef.current = null; }}
+          >
             {kind === "video" ? (
-              <MediaVideoPlayer src={previewUrl} onLoadedMetadata={handleVideoMetadata} className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={mediaStyle} />
+              <MediaVideoPlayer src={previewUrl} onLoadedMetadata={handleVideoMetadata} className="h-full w-full object-contain" style={mediaStyle} />
             ) : (
-              <img src={previewUrl} alt="Editing preview" className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={compareOriginal ? undefined : mediaStyle} />
+              <img
+                src={previewUrl}
+                alt="Editing preview"
+                draggable={false}
+                onPointerDown={(event) => {
+                  if (editorTab !== "Crop" || edits.crop === "original" || editing || compareOriginal || event.button !== 0) return;
+                  event.preventDefault();
+                  cropDragRef.current = { x: event.clientX, y: event.clientY };
+                  event.currentTarget.parentElement?.setPointerCapture?.(event.pointerId);
+                }}
+                className={`h-full w-full object-contain ${editorTab === "Crop" && edits.crop !== "original" ? "cursor-grab active:cursor-grabbing touch-none" : ""}`}
+                style={compareOriginal ? undefined : mediaStyle}
+              />
             )}
             {kind === "image" && (
               <button type="button" onClick={() => setCompareOriginal((value) => !value)} aria-pressed={compareOriginal} className={`absolute right-3 top-3 flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-white backdrop-blur ${compareOriginal ? "bg-white text-black" : "bg-black/65 hover:bg-black/85"} ${editorButton}`}>
@@ -400,12 +431,12 @@ export const PostComposer = () => {
             <button type="button" onClick={autoFix} disabled={editing || kind !== "image"} aria-label="Auto fix" className={`absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/65 px-3 py-2 text-xs font-bold text-white backdrop-blur hover:bg-black/85 ${editorButton}`}><Sparkles size={14} /> Auto Fix</button>
           </div>
 
-          <div className="border-t border-white/10 bg-black px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2 sm:mt-3 sm:rounded-[24px] sm:border sm:bg-neutral-900 sm:p-3">
-            <div className="mb-2 flex gap-1 overflow-x-auto border-b border-white/10 pb-2 sm:mb-3 sm:border-0 sm:pb-0" role="tablist" aria-label="Editor tools">
+          <div className="max-h-[34dvh] min-h-[150px] shrink-0 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-neutral-900/95 p-3 shadow-xl [scrollbar-width:thin] sm:rounded-[24px] sm:p-4">
+            <div className="mb-3 flex gap-1.5 overflow-x-auto border-b border-white/10 pb-3 sm:mb-4" role="tablist" aria-label="Editor tools">
               {EDITOR_TABS.map((tab) => {
                 const disabled = kind === "video" ? tab !== "Trim" : tab === "Trim";
                 return (
-                  <button key={tab} type="button" onClick={() => !disabled && setEditorTab(tab)} disabled={disabled} aria-pressed={editorTab === tab} className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold ${pressable} ${editorTab === tab ? "bg-white text-black" : "text-white/55 hover:bg-white/10 hover:text-white"} ${disabled ? "cursor-not-allowed opacity-30" : ""}`}>
+                  <button key={tab} type="button" onClick={() => !disabled && setEditorTab(tab)} disabled={disabled} aria-pressed={editorTab === tab} className={`shrink-0 rounded-xl border border-transparent px-4 py-2.5 text-xs font-bold ${pressable} ${editorTab === tab ? "bg-white text-black" : "text-white/55 hover:bg-white/10 hover:text-white"} ${disabled ? "cursor-not-allowed opacity-30" : ""}`}>
                     {tab}
                   </button>
                 );
@@ -469,7 +500,12 @@ export const PostComposer = () => {
             )}
 
             {editorTab === "Crop" && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div><p className="text-xs font-bold text-white">Crop & position</p><p className="mt-1 text-[11px] text-white/45">Choose Free to set your own crop width and height, or use an optional ratio. Drag the photo in the preview to position it.</p></div>
+                  <button type="button" onClick={() => { updateEdit("cropX", 50); updateEdit("cropY", 50); }} disabled={editing || edits.crop === "original"} className="shrink-0 rounded-full border border-white/10 px-3 py-2 text-[10px] font-bold text-white/70 hover:bg-white/10 disabled:opacity-40">Recenter</button>
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-1">
                 {CROP_RATIOS.map((ratio) => {
                   const selected = edits.crop === ratio.id;
                   return (
@@ -478,8 +514,21 @@ export const PostComposer = () => {
                     </button>
                   );
                 })}
+                </div>
                 {edits.crop !== "original" && (
-                  <div className="mt-3 grid w-full gap-3 rounded-2xl bg-white/[0.04] p-3 sm:grid-cols-2">
+                  <div className="grid w-full gap-3 rounded-2xl bg-white/[0.04] p-3 sm:grid-cols-2">
+                    {edits.crop === "free" && (
+                      <>
+                        <label className="block text-[11px] font-semibold text-white/65">
+                          Crop width <span className="float-right tabular-nums text-white">{edits.cropWidth ?? 80}%</span>
+                          <input aria-label="Free crop width" type="range" min="10" max="100" value={edits.cropWidth ?? 80} onChange={(event) => updateEdit("cropWidth", Number(event.target.value))} disabled={editing} className="mt-2 w-full accent-white" />
+                        </label>
+                        <label className="block text-[11px] font-semibold text-white/65">
+                          Crop height <span className="float-right tabular-nums text-white">{edits.cropHeight ?? 80}%</span>
+                          <input aria-label="Free crop height" type="range" min="10" max="100" value={edits.cropHeight ?? 80} onChange={(event) => updateEdit("cropHeight", Number(event.target.value))} disabled={editing} className="mt-2 w-full accent-white" />
+                        </label>
+                      </>
+                    )}
                     <label className="block text-[11px] font-semibold text-white/65">
                       Horizontal position <span className="float-right tabular-nums text-white">{edits.cropX ?? 50}%</span>
                       <input aria-label="Crop horizontal position" type="range" min="0" max="100" value={edits.cropX ?? 50} onChange={(event) => updateEdit("cropX", Number(event.target.value))} disabled={editing} className="mt-2 w-full accent-white" />
@@ -506,8 +555,6 @@ export const PostComposer = () => {
             )}
           </div>
 
-          {kind === "video" && <p className="px-3 pt-2 text-center text-[10px] text-white/40 sm:text-[11px]">Video editing currently supports local trimming only. Other image-only tools are disabled so the published file always matches the editor.</p>}
-          {kind === "image" && <p className="px-3 pt-2 text-center text-[10px] text-white/35 sm:text-[11px]">Edits are rendered locally only when you press Done. Cancel keeps the current media unchanged.</p>}
         </section>
       </main>
     );
@@ -523,9 +570,9 @@ export const PostComposer = () => {
             <button type="button" onClick={handleShare} disabled={uploading || loading} className={`flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {uploading ? "Uploading" : loading ? "Posting" : pendingPostId ? "Retry music" : "Share"}</button>
           </header>
           {displayError && <div role="alert" className="mx-1 mt-4 rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm font-medium text-red-200">{displayError}</div>}
-          <div className="mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-neutral-900 shadow-xl sm:grid sm:grid-cols-[minmax(280px,0.9fr)_1.1fr]">
-            <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-black sm:aspect-auto sm:min-h-[460px]">
-              {kind === "video" ? <MediaVideoPlayer src={previewUrl} className="h-full w-full object-contain" /> : <img src={previewUrl} alt="Post preview" className="h-full w-full object-contain" />}
+          <div className="mt-4 min-w-0 overflow-hidden rounded-[28px] border border-white/10 bg-neutral-900 shadow-xl sm:grid sm:grid-cols-[minmax(280px,0.9fr)_1.1fr]">
+            <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden bg-black sm:aspect-auto sm:min-h-[460px]">
+              {kind === "video" ? <MediaVideoPlayer src={previewUrl} className="absolute inset-0 h-full w-full object-contain object-center" /> : <img src={previewUrl} alt="Post preview" className="absolute inset-0 h-full w-full object-contain object-center" />}
             </div>
             <div className="flex min-w-0 flex-col p-4 sm:p-5">
               <div className="flex items-center gap-3 border-b border-white/10 pb-4">
@@ -582,9 +629,9 @@ export const PostComposer = () => {
 
           {displayError && <div role="alert" className="mx-1 mt-4 rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm font-medium text-red-200">{displayError}</div>}
 
-          <div className="mt-4 overflow-hidden rounded-[28px] bg-neutral-950 shadow-xl">
-            <div className="relative flex h-[min(68dvh,720px)] min-h-[420px] items-center justify-center overflow-hidden bg-black">
-              {kind === "video" ? <MediaVideoPlayer src={previewUrl} className="h-full w-full object-contain" /> : <img src={previewUrl} alt="Post preview" className="h-full w-full object-contain" />}
+          <div className="mt-4 min-w-0 overflow-hidden rounded-[28px] border border-white/10 bg-neutral-950 shadow-xl">
+            <div className="relative h-[min(68dvh,720px)] min-h-[320px] w-full shrink-0 overflow-hidden rounded-[24px] border border-white/10 bg-black shadow-inner">
+              {kind === "video" ? <MediaVideoPlayer src={previewUrl} className="absolute inset-0 h-full w-full object-contain object-center" /> : <img src={previewUrl} alt="Post preview" className="absolute inset-0 h-full w-full object-contain object-center" />}
               <button type="button" onClick={openEditor} disabled={uploading || loading} className={`absolute bottom-4 left-4 flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white shadow-lg ring-1 ring-white/15 backdrop-blur hover:bg-black/85 ${pressable} disabled:opacity-50`} aria-label="Edit media" title="Edit media"><Pencil size={17} /></button>
               <button type="button" onClick={reset} disabled={uploading || loading} className={`absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur hover:bg-black/85 ${pressable} disabled:opacity-50`} aria-label="Remove media"><X size={18} /></button>
               <span className="absolute right-4 bottom-4 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-2 text-[11px] font-bold text-white backdrop-blur">{kind === "video" ? <Video size={13} /> : <ImageIcon size={13} />}{kind === "video" ? "Video" : "Photo"}</span>
