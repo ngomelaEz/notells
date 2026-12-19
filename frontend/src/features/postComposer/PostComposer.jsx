@@ -47,7 +47,9 @@ const editsChanged = (edits) =>
   edits.flipX ||
   edits.crop !== "original" ||
   edits.cropX !== 50 ||
-  edits.cropY !== 50;
+  edits.cropY !== 50 ||
+  edits.cropWidth !== 80 ||
+  edits.cropHeight !== 80;
 
 const formatBytes = (value) => {
   const bytes = Math.max(0, Number(value) || 0);
@@ -502,7 +504,7 @@ export const PostComposer = () => {
             {editorTab === "Crop" && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3">
-                  <div><p className="text-xs font-bold text-white">Crop & position</p><p className="mt-1 text-[11px] text-white/45">Choose a framing preset, then drag the photo in the preview to place the subject exactly where you want.</p></div>
+                  <div><p className="text-xs font-bold text-white">Crop & position</p><p className="mt-1 text-[11px] text-white/45">Choose Free to set your own crop width and height, or use an optional ratio. Drag the photo in the preview to position it.</p></div>
                   <button type="button" onClick={() => { updateEdit("cropX", 50); updateEdit("cropY", 50); }} disabled={editing || edits.crop === "original"} className="shrink-0 rounded-full border border-white/10 px-3 py-2 text-[10px] font-bold text-white/70 hover:bg-white/10 disabled:opacity-40">Recenter</button>
                 </div>
                 <div className="flex gap-2 overflow-x-auto pb-1">
@@ -517,6 +519,18 @@ export const PostComposer = () => {
                 </div>
                 {edits.crop !== "original" && (
                   <div className="grid w-full gap-3 rounded-2xl bg-white/[0.04] p-3 sm:grid-cols-2">
+                    {edits.crop === "free" && (
+                      <>
+                        <label className="block text-[11px] font-semibold text-white/65">
+                          Crop width <span className="float-right tabular-nums text-white">{edits.cropWidth ?? 80}%</span>
+                          <input aria-label="Free crop width" type="range" min="10" max="100" value={edits.cropWidth ?? 80} onChange={(event) => updateEdit("cropWidth", Number(event.target.value))} disabled={editing} className="mt-2 w-full accent-white" />
+                        </label>
+                        <label className="block text-[11px] font-semibold text-white/65">
+                          Crop height <span className="float-right tabular-nums text-white">{edits.cropHeight ?? 80}%</span>
+                          <input aria-label="Free crop height" type="range" min="10" max="100" value={edits.cropHeight ?? 80} onChange={(event) => updateEdit("cropHeight", Number(event.target.value))} disabled={editing} className="mt-2 w-full accent-white" />
+                        </label>
+                      </>
+                    )}
                     <label className="block text-[11px] font-semibold text-white/65">
                       Horizontal position <span className="float-right tabular-nums text-white">{edits.cropX ?? 50}%</span>
                       <input aria-label="Crop horizontal position" type="range" min="0" max="100" value={edits.cropX ?? 50} onChange={(event) => updateEdit("cropX", Number(event.target.value))} disabled={editing} className="mt-2 w-full accent-white" />
