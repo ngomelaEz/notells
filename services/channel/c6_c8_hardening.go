@@ -36,11 +36,12 @@ func hardenedPlaybackAuthorization(db *gorm.DB) gin.HandlerFunc { return func(c 
     var x MediaReference
     if db.Where("channel_id=? AND media_id=? AND status=?",c.Param("id"),c.Param("mediaId"),"ACTIVE").First(&x).Error!=nil {c.JSON(404,gin.H{"message":"media not found"});return}
     if x.Access=="PRIVATE" {
-        var m ChannelMember
-        err:=db.Where("channel_id=? AND user_id=? AND membership_type=? AND status=?",x.ChannelID,userID(c),MembershipSubscriber,"ACTIVE").First(&m).Error
-        if err==nil {c.JSON(200,gin.H{"allowed":true,"mediaId":x.MediaID,"access":"PRIVATE","entitlement":"subscriber"});return}
-        if err!=gorm.ErrRecordNotFound {c.JSON(500,gin.H{"message":"failed to verify playback entitlement"});return}
-        c.JSON(200,gin.H{"allowed":false,"reason":"subscriber_entitlement_required","mediaId":x.MediaID});return
+        var ch Channel
+        if db.First(&ch,x.ChannelID).Error!=nil || ch.Status!=ChannelActive || !privateMediaAccess(db,c,ch) {
+            if !c.IsAborted() { c.JSON(200,gin.H{"allowed":false,"reason":"subscriber_entitlement_required","mediaId":x.MediaID}) }
+            return
+        }
+        c.JSON(200,gin.H{"allowed":true,"mediaId":x.MediaID,"access":"PRIVATE","entitlement":"channel_member"});return
     }
     c.JSON(200,gin.H{"allowed":true,"mediaId":x.MediaID,"access":"PUBLIC"})
 } }
