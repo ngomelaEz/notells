@@ -574,9 +574,9 @@ export const PostComposer = () => {
             <button type="button" onClick={handleShare} disabled={uploading || loading} className={`flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {uploading ? "Uploading" : loading ? "Posting" : pendingPostId ? "Retry music" : "Share"}</button>
           </header>
           {displayError && <div role="alert" className="mx-1 mt-4 rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm font-medium text-red-200">{displayError}</div>}
-          <div className="mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-neutral-900 shadow-xl sm:grid sm:grid-cols-[minmax(280px,0.9fr)_1.1fr]">
-            <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-black sm:aspect-auto sm:min-h-[460px]">
-              {kind === "video" ? <MediaVideoPlayer src={previewUrl} className="h-full w-full object-contain" /> : <img src={previewUrl} alt="Post preview" className="h-full w-full object-contain" />}
+          <div className="mt-4 min-w-0 overflow-hidden rounded-[28px] border border-white/10 bg-neutral-900 shadow-xl sm:grid sm:grid-cols-[minmax(280px,0.9fr)_1.1fr]">
+            <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden bg-black sm:aspect-auto sm:min-h-[460px]">
+              {kind === "video" ? <MediaVideoPlayer src={previewUrl} className="absolute inset-0 h-full w-full object-contain object-center" /> : <img src={previewUrl} alt="Post preview" className="absolute inset-0 h-full w-full object-contain object-center" />}
             </div>
             <div className="flex min-w-0 flex-col p-4 sm:p-5">
               <div className="flex items-center gap-3 border-b border-white/10 pb-4">
@@ -633,9 +633,9 @@ export const PostComposer = () => {
 
           {displayError && <div role="alert" className="mx-1 mt-4 rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm font-medium text-red-200">{displayError}</div>}
 
-          <div className="mt-4 overflow-hidden rounded-[28px] bg-neutral-950 shadow-xl">
-            <div className="relative flex h-[min(68dvh,720px)] min-h-[420px] items-center justify-center overflow-hidden bg-black">
-              {kind === "video" ? <MediaVideoPlayer src={previewUrl} className="h-full w-full object-contain" /> : <img src={previewUrl} alt="Post preview" className="h-full w-full object-contain" />}
+          <div className="mt-4 min-w-0 overflow-hidden rounded-[28px] border border-white/10 bg-neutral-950 shadow-xl">
+            <div className="relative h-[min(68dvh,720px)] min-h-[320px] w-full shrink-0 overflow-hidden rounded-[24px] border border-white/10 bg-black shadow-inner">
+              {kind === "video" ? <MediaVideoPlayer src={previewUrl} className="absolute inset-0 h-full w-full object-contain object-center" /> : <img src={previewUrl} alt="Post preview" className="absolute inset-0 h-full w-full object-contain object-center" />}
               <button type="button" onClick={openEditor} disabled={uploading || loading} className={`absolute bottom-4 left-4 flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white shadow-lg ring-1 ring-white/15 backdrop-blur hover:bg-black/85 ${pressable} disabled:opacity-50`} aria-label="Edit media" title="Edit media"><Pencil size={17} /></button>
               <button type="button" onClick={reset} disabled={uploading || loading} className={`absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur hover:bg-black/85 ${pressable} disabled:opacity-50`} aria-label="Remove media"><X size={18} /></button>
               <span className="absolute right-4 bottom-4 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-2 text-[11px] font-bold text-white backdrop-blur">{kind === "video" ? <Video size={13} /> : <ImageIcon size={13} />}{kind === "video" ? "Video" : "Photo"}</span>
