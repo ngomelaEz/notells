@@ -9,6 +9,7 @@ export const FILTERS = [
 
 export const CROP_RATIOS = [
   { id: "original", label: "Original", value: null },
+  { id: "free", label: "Free", value: null },
   { id: "square", label: "1:1", value: 1 },
   { id: "portrait", label: "4:5", value: 4 / 5 },
   { id: "three-four", label: "3:4", value: 3 / 4 },
@@ -26,18 +27,22 @@ export const DEFAULT_EDITS = {
   crop: "original",
   cropX: 50,
   cropY: 50,
+  cropWidth: 80,
+  cropHeight: 80,
 };
 
 const MAX_VIDEO_OUTPUT_SIZE = 100 * 1024 * 1024;
 
 export const getFilter = (id) => FILTERS.find((item) => item.id === id)?.css ?? "none";
 
-const getCropRatio = (id) => CROP_RATIOS.find((item) => item.id === id)?.value ?? null;
+const getCropRatio = (id) => id === "free" ? null : CROP_RATIOS.find((item) => item.id === id)?.value ?? null;
 
 export const getMediaStyle = (edits) => {
   const ratio = getCropRatio(edits.crop);
   const rotated = Math.abs(edits.rotation % 180) === 90;
-  const displayRatio = ratio ? (rotated ? 1 / ratio : ratio) : undefined;
+  const freeRatio = edits.crop === "free" ? (edits.cropWidth ?? 80) / (edits.cropHeight ?? 80) : null;
+  const baseRatio = ratio || freeRatio;
+  const displayRatio = baseRatio ? (rotated ? 1 / baseRatio : baseRatio) : undefined;
 
   return {
     filter: `${getFilter(edits.filter)} brightness(${edits.brightness}%) contrast(${edits.contrast}%) saturate(${edits.saturation}%)`,
@@ -65,8 +70,8 @@ export const exportEditedImage = async (file, edits) => {
     const ratio = getCropRatio(edits.crop);
 
     const sourceRatio = ratio ? (quarterTurn ? 1 / ratio : ratio) : image.naturalWidth / image.naturalHeight;
-    let cropWidth = image.naturalWidth;
-    let cropHeight = image.naturalHeight;
+    let cropWidth = edits.crop === "free" ? image.naturalWidth * Math.max(10, Math.min(100, Number(edits.cropWidth ?? 80))) / 100 : image.naturalWidth;
+    let cropHeight = edits.crop === "free" ? image.naturalHeight * Math.max(10, Math.min(100, Number(edits.cropHeight ?? 80))) / 100 : image.naturalHeight;
     if (ratio) {
       if (image.naturalWidth / image.naturalHeight > sourceRatio) {
         cropWidth = image.naturalHeight * sourceRatio;
