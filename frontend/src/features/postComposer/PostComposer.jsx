@@ -45,7 +45,9 @@ const editsChanged = (edits) =>
   edits.saturation !== 100 ||
   edits.rotation !== 0 ||
   edits.flipX ||
-  edits.crop !== "original";
+  edits.crop !== "original" ||
+  edits.cropX !== 50 ||
+  edits.cropY !== 50;
 
 const formatBytes = (value) => {
   const bytes = Math.max(0, Number(value) || 0);
@@ -476,6 +478,19 @@ export const PostComposer = () => {
                     </button>
                   );
                 })}
+                {edits.crop !== "original" && (
+                  <div className="mt-3 grid w-full gap-3 rounded-2xl bg-white/[0.04] p-3 sm:grid-cols-2">
+                    <label className="block text-[11px] font-semibold text-white/65">
+                      Horizontal position <span className="float-right tabular-nums text-white">{edits.cropX ?? 50}%</span>
+                      <input aria-label="Crop horizontal position" type="range" min="0" max="100" value={edits.cropX ?? 50} onChange={(event) => updateEdit("cropX", Number(event.target.value))} disabled={editing} className="mt-2 w-full accent-white" />
+                    </label>
+                    <label className="block text-[11px] font-semibold text-white/65">
+                      Vertical position <span className="float-right tabular-nums text-white">{edits.cropY ?? 50}%</span>
+                      <input aria-label="Crop vertical position" type="range" min="0" max="100" value={edits.cropY ?? 50} onChange={(event) => updateEdit("cropY", Number(event.target.value))} disabled={editing} className="mt-2 w-full accent-white" />
+                    </label>
+                    <button type="button" onClick={() => { updateEdit("cropX", 50); updateEdit("cropY", 50); }} disabled={editing} className="justify-self-start rounded-full border border-white/10 px-3 py-2 text-[11px] font-bold text-white/70 hover:bg-white/10">Center crop</button>
+                  </div>
+                )}
               </div>
             )}
 
