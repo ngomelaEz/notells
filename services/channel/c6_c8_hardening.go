@@ -37,8 +37,9 @@ func hardenedPlaybackAuthorization(db *gorm.DB) gin.HandlerFunc { return func(c 
     if db.Where("channel_id=? AND media_id=? AND status=?",c.Param("id"),c.Param("mediaId"),"ACTIVE").First(&x).Error!=nil {c.JSON(404,gin.H{"message":"media not found"});return}
     if x.Access=="PRIVATE" {
         var ch Channel
-        if db.First(&ch,x.ChannelID).Error!=nil || ch.Status!=ChannelActive || !privateChannelAccess(db,c,ch) {
-            c.JSON(403,gin.H{"allowed":false,"reason":"channel_access_required","mediaId":x.MediaID});return
+        if db.First(&ch,x.ChannelID).Error!=nil || ch.Status!=ChannelActive || !privateMediaAccess(db,c,ch) {
+            if !c.IsAborted() { c.JSON(200,gin.H{"allowed":false,"reason":"subscriber_entitlement_required","mediaId":x.MediaID}) }
+            return
         }
         c.JSON(200,gin.H{"allowed":true,"mediaId":x.MediaID,"access":"PRIVATE","entitlement":"channel_member"});return
     }
