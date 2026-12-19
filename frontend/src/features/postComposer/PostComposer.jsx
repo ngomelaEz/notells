@@ -460,7 +460,7 @@ export const PostComposer = () => {
                 <div><p className="text-sm font-bold">Your post</p><p className="text-[11px] text-white/40">Choose how you want to share it</p></div>
               </div>
               <label htmlFor="post-caption-share" className="mt-4 text-xs font-bold text-white/65">Caption</label>
-              <textarea id="post-caption-share" value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={MAX_CAPTION_LENGTH} rows={5} placeholder="Write a caption..." className="mt-2 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 outline-none placeholder:text-white/40 focus:border-slate-400" />
+              <textarea id="post-caption-share" value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={MAX_CAPTION_LENGTH} rows={5} placeholder="Write a caption..." className="mt-2 w-full resize-none rounded-2xl border border-white/10 bg-white/[0.05] p-3 text-sm leading-6 text-white outline-none placeholder:text-white/35 focus:border-white/30" />
               <div className="mt-1 text-right text-[10px] text-white/40">{caption.length}/{MAX_CAPTION_LENGTH}</div>
               <div className="mt-4"><MusicPicker value={music} onChange={setMusic} disabled={uploading || loading} /></div>
               <label className="mt-4 text-xs font-bold text-white/65">Audience</label>
@@ -482,7 +482,7 @@ export const PostComposer = () => {
           <header className="sticky top-0 z-20 -mx-3 flex h-16 items-center justify-between border-b border-white/10 bg-neutral-950/90 px-4 backdrop-blur-xl sm:-mx-5 sm:px-6">
             <button type="button" onClick={() => { setStep("select"); setAccept(ACCEPTED_MEDIA); }} disabled={uploading || loading} className={`flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-white/75 hover:bg-white/10 ${pressable}`}><ArrowLeft size={19} /> Change</button>
             <div className="text-center"><h1 className="text-[17px] font-bold text-white">Preview</h1><p className="hidden text-[11px] text-white/40 sm:block">Looks good? Share it.</p></div>
-            <button type="button" onClick={() => setStep("share")} disabled={uploading || loading} className={`flex h-9 items-center gap-1.5 rounded-full bg-slate-950 px-4 text-[14px] font-bold text-white shadow-sm hover:bg-slate-800 ${pressable}`}>Next <ArrowLeft size={15} className="rotate-180" /></button>
+            <button type="button" onClick={() => setStep("share")} disabled={uploading || loading} className={`flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[14px] font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>Next <ArrowLeft size={15} className="rotate-180" /></button>
           </header>
 
           {displayError && <div role="alert" className="mx-1 mt-4 rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm font-medium text-red-200">{displayError}</div>}
@@ -538,7 +538,7 @@ export const PostComposer = () => {
         {displayError && <div role="alert" className="mx-1 mt-4 rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm font-medium text-red-200">{displayError}</div>}
         <input ref={inputRef} type="file" accept={accept} onChange={handleInput} className="hidden" />
 
-        <div onDragOver={(event) => { event.preventDefault(); setDragActive(true); }} onDragLeave={() => setDragActive(false)} onDrop={(event) => { event.preventDefault(); setDragActive(false); chooseFile(event.dataTransfer.files?.[0]); }} className={`relative mt-4 flex min-h-[500px] w-full flex-col items-center justify-center overflow-hidden rounded-[30px] border px-6 text-center transition ${dragActive ? "border-blue-500 bg-blue-50" : "border-white/10 bg-neutral-900 shadow-xl"}`}>
+        <div onDragOver={(event) => { event.preventDefault(); setDragActive(true); }} onDragLeave={() => setDragActive(false)} onDrop={(event) => { event.preventDefault(); setDragActive(false); chooseFile(event.dataTransfer.files?.[0]); }} className={`relative mt-4 flex min-h-[500px] w-full flex-col items-center justify-center overflow-hidden rounded-[30px] border px-6 text-center transition ${dragActive ? "border-white/40 bg-white/10" : "border-white/10 bg-neutral-900 shadow-xl"}`}>
           <div className="absolute left-5 top-5 flex items-center gap-2 rounded-full border border-white/10 bg-neutral-950/90 px-3 py-1.5 text-xs font-semibold text-white/65 shadow-sm"><Sparkles size={14} className="text-white" /> Media studio</div>
           <div className="flex h-20 w-20 items-center justify-center rounded-[24px] bg-white/10 text-white ring-8 ring-white/5"><Plus size={38} strokeWidth={1.8} /></div>
           <h2 className="mt-7 text-[21px] font-bold tracking-tight text-white">Pick a photo or video</h2>
@@ -548,8 +548,8 @@ export const PostComposer = () => {
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => { setAccept("image/*"); inputRef.current?.click(); }} className={`flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50 ${pressable}`}><ImageIcon size={18} className="text-white" /> Photo</button>
-          <button type="button" onClick={() => { setAccept("video/*"); inputRef.current?.click(); }} className={`flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50 ${pressable}`}><Video size={18} className="text-white" /> Video</button>
+          <button type="button" onClick={() => { setAccept("image/*"); inputRef.current?.click(); }} className={`flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] text-sm font-bold text-white/80 shadow-sm hover:bg-white/10 ${pressable}`}><ImageIcon size={18} className="text-white" /> Photo</button>
+          <button type="button" onClick={() => { setAccept("video/*"); inputRef.current?.click(); }} className={`flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] text-sm font-bold text-white/80 shadow-sm hover:bg-white/10 ${pressable}`}><Video size={18} className="text-white" /> Video</button>
         </div>
         <p className="pb-2 pt-4 text-center text-[11px] leading-5 text-white/40">Music is optional and attached only after the main post media is published.</p>
       </section>
