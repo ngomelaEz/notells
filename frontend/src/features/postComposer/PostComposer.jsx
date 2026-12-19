@@ -87,6 +87,7 @@ export const PostComposer = () => {
   const [uploadStage, setUploadStage] = useState("");
   const [uploadTransfer, setUploadTransfer] = useState(null);
   const uploadStartedAtRef = useRef(0);
+  const uploadInFlightRef = useRef(false);
   const [editorTab, setEditorTab] = useState("Adjust");
   const [edits, setEdits] = useState(DEFAULT_EDITS);
   const [editing, setEditing] = useState(false);
@@ -277,7 +278,8 @@ export const PostComposer = () => {
   };
 
   const handleShare = async () => {
-    if ((!file && !pendingPostId) || uploading || loading) return;
+    if ((!file && !pendingPostId) || uploading || loading || uploadInFlightRef.current) return;
+    uploadInFlightRef.current = true;
     setLocalError("");
     let postId = pendingPostId;
     try {
@@ -353,6 +355,7 @@ export const PostComposer = () => {
         ? "Your post is already published, but music attachment did not finish. Tap Share to retry music attachment without creating a duplicate post."
         : (shareError.message || "Failed to publish post."));
     } finally {
+      uploadInFlightRef.current = false;
       setUploading(false);
     }
   };
@@ -493,7 +496,7 @@ export const PostComposer = () => {
           <header className="sticky top-0 z-20 -mx-3 flex h-16 items-center justify-between border-b border-white/10 bg-neutral-950/95 px-4 backdrop-blur-xl sm:-mx-5 sm:px-6">
             <button type="button" onClick={() => setStep("preview")} disabled={uploading || loading} className={`flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-white/75 hover:bg-white/10 ${pressable}`}><ArrowLeft size={19} /> Back</button>
             <div className="text-center"><h1 className="text-[17px] font-bold">New post</h1><p className="hidden text-[11px] text-white/40 sm:block">Final details</p></div>
-            <button type="button" onClick={handleShare} disabled={uploading || loading} className={`flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {uploading ? "Uploading" : loading ? "Posting" : "Share"}</button>
+            <button type="button" onClick={handleShare} disabled={uploading || loading} className={`flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {uploading ? "Uploading" : loading ? "Posting" : pendingPostId ? "Retry music" : "Share"}</button>
           </header>
           {displayError && <div role="alert" className="mx-1 mt-4 rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm font-medium text-red-200">{displayError}</div>}
           <div className="mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-neutral-900 shadow-xl sm:grid sm:grid-cols-[minmax(280px,0.9fr)_1.1fr]">
@@ -535,7 +538,7 @@ export const PostComposer = () => {
                   </p>
                 </div>
               )}
-              <button type="button" onClick={handleShare} disabled={uploading || loading} className={`mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} {uploading ? "Uploading..." : loading ? "Publishing..." : "Share post"}</button>
+              <button type="button" onClick={handleShare} disabled={uploading || loading} className={`mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} {uploading ? "Uploading..." : loading ? "Publishing..." : pendingPostId ? "Retry music attachment" : "Share post"}</button>
             </div>
           </div>
         </section>
