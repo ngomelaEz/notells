@@ -46,6 +46,17 @@ const editsChanged = (edits) =>
   edits.flipX ||
   edits.crop !== "original";
 
+const formatBytes = (value) => {
+  const bytes = Math.max(0, Number(value) || 0);
+  if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+};
+
+const formatRate = (value) => {
+  const rate = Math.max(0, Number(value) || 0);
+  return rate >= 1024 * 1024 ? (rate / (1024 * 1024)).toFixed(1) + " MB/s" : Math.round(rate / 1024) + " KB/s";
+};
+
 const formatSeconds = (value) => {
   const total = Math.max(0, Math.round(Number(value) || 0));
   const minutes = Math.floor(total / 60);
@@ -74,6 +85,8 @@ export const PostComposer = () => {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [uploadStage, setUploadStage] = useState("");
+  const [uploadTransfer, setUploadTransfer] = useState(null);
+  const uploadStartedAtRef = useRef(0);
   const [editorTab, setEditorTab] = useState("Adjust");
   const [edits, setEdits] = useState(DEFAULT_EDITS);
   const [editing, setEditing] = useState(false);
@@ -270,6 +283,8 @@ export const PostComposer = () => {
     try {
       setUploading(true);
       setUploadProgress(null);
+      setUploadTransfer(null);
+      uploadStartedAtRef.current = Date.now();
       setUploadStage(postId ? "Finishing music attachment" : "Uploading your media");
 
       // Once the post exists, retries must resume music attachment rather than
@@ -277,7 +292,11 @@ export const PostComposer = () => {
       if (!postId) {
         const response = await uploadAPI.uploadMedia(file, {
           onUploadProgress: (event) => {
-            if (event.total > 0) setUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+            if (event.total > 0) {
+              const elapsed = Math.max((Date.now() - uploadStartedAtRef.current) / 1000, 0.25);
+              setUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+              setUploadTransfer({ loaded: event.loaded, total: event.total, speed: event.loaded / elapsed });
+            }
           },
         });
         setUploadProgress(100);
@@ -296,13 +315,19 @@ export const PostComposer = () => {
 
       if (music) {
         setUploadProgress(null);
+        setUploadTransfer(null);
+        uploadStartedAtRef.current = Date.now();
         setUploadStage(music.source === "cloud" ? "Saving music details" : "Uploading music");
         if (music.source === "local" && music.file) {
           let uploadId = pendingMusicUploadId;
           if (!uploadId) {
             const musicResponse = await uploadAPI.uploadMedia(music.file, {
               onUploadProgress: (event) => {
-                if (event.total > 0) setUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+                if (event.total > 0) {
+              const elapsed = Math.max((Date.now() - uploadStartedAtRef.current) / 1000, 0.25);
+              setUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+              setUploadTransfer({ loaded: event.loaded, total: event.total, speed: event.loaded / elapsed });
+            }
               },
             });
             setUploadProgress(100);
@@ -497,7 +522,17 @@ export const PostComposer = () => {
                   <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
                     <div className={`h-full rounded-full bg-white transition-[width] duration-200 ${uploadProgress === null ? "w-1/3 animate-pulse" : ""}`} style={uploadProgress === null ? undefined : { width: `${uploadProgress}%` }} />
                   </div>
-                  <p className="mt-2 text-[10px] leading-4 text-white/40">Keep Notell open while your media is being sent.</p>
+                  {uploadTransfer && (
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[10px] tabular-nums text-white/45">
+                      <span>{formatBytes(uploadTransfer.loaded)} of {formatBytes(uploadTransfer.total)}</span>
+                      <span>{formatRate(uploadTransfer.speed)}</span>
+                    </div>
+                  )}
+                  <p className="mt-2 text-[10px] leading-4 text-white/40">
+                    {uploadStage === "Publishing your post" || uploadStage === "Saving music details"
+                      ? "Your media is sent. Notell is finishing the post now."
+                      : "Keep Notell open while your media is being sent."}
+                  </p>
                 </div>
               )}
               <button type="button" onClick={handleShare} disabled={uploading || loading} className={`mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-black shadow-sm hover:bg-white/85 ${pressable}`}>{uploading || loading ? <Loader2 size={17} className="animate-spin" /> : <Check size={17} />} {uploading ? "Uploading..." : loading ? "Publishing..." : "Share post"}</button>
