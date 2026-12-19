@@ -397,7 +397,7 @@ export const PostComposer = () => {
   const cropRatio = CROP_RATIOS.find((item) => item.id === edits.crop)?.value ?? null;
   const activeCropRatio = compareOriginal ? null : cropRatio;
   const cropFrameStyle = activeCropRatio
-    ? { width: `min(94vw, calc(66dvh * ${activeCropRatio}))`, aspectRatio: String(activeCropRatio), maxWidth: "94vw", maxHeight: "66dvh" }
+    ? { width: "min(94vw, 34rem)", height: "auto", aspectRatio: String(activeCropRatio), maxWidth: "94vw", maxHeight: "66dvh" }
     : { maxWidth: "94vw", maxHeight: "66dvh" };
   const imageHasEdits = kind === "image" && editsChanged(edits);
 
