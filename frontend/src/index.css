@@ -74,14 +74,14 @@ body { overflow-x: hidden; }
   }
 
   /* Native editor: turn the desktop workspace into a focused phone-style studio. */
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white {
+  main.bg-black.text-white {
     min-height: 100dvh;
     height: 100dvh;
     overflow: hidden;
     background: #000;
   }
 
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > header {
+  main.bg-black.text-white > header {
     height: 3.5rem;
     min-height: 3.5rem;
     padding-inline: 0.65rem;
@@ -89,23 +89,23 @@ body { overflow-x: hidden; }
     background: rgba(0, 0, 0, 0.84);
   }
 
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > header h1 {
+  main.bg-black.text-white > header h1 {
     font-size: 0.9rem;
     letter-spacing: -0.01em;
   }
 
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > header button {
+  main.bg-black.text-white > header button {
     min-height: 2.25rem;
     height: 2.25rem;
   }
 
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section {
+  main.bg-black.text-white > section {
     min-height: calc(100dvh - 3.5rem);
     height: calc(100dvh - 3.5rem);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child {
+  main.bg-black.text-white > section > div:first-child {
     min-height: 0;
     flex: 1 1 auto;
     margin: 0;
@@ -114,8 +114,8 @@ body { overflow-x: hidden; }
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), inset 0 -1px 0 rgba(255, 255, 255, 0.035);
   }
 
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child video,
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child img {
+  main.bg-black.text-white > section > div:first-child video,
+  main.bg-black.text-white > section > div:first-child img {
     max-height: min(68dvh, 34rem);
     max-width: min(92vw, 34rem);
     transform: translateZ(0);
@@ -123,7 +123,7 @@ body { overflow-x: hidden; }
   }
 
   /* Keep tool controls visually attached to the media instead of floating as unrelated blocks. */
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child {
+  main.bg-black.text-white > section > div:last-child {
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     background: rgba(8, 8, 8, 0.96);
     box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.45);
@@ -131,18 +131,18 @@ body { overflow-x: hidden; }
     -webkit-backdrop-filter: blur(18px);
   }
 
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child > * {
+  main.bg-black.text-white > section > div:last-child > * {
     scrollbar-width: none;
   }
 
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child > *::-webkit-scrollbar {
+  main.bg-black.text-white > section > div:last-child > *::-webkit-scrollbar {
     display: none;
   }
 }
 
 /* Video trim: one full-width progressive rail with two inward-moving handles. */
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim start"],
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim end"] {
+main.bg-black.text-white input[aria-label="Video trim start"],
+main.bg-black.text-white input[aria-label="Video trim end"] {
   appearance: none;
   -webkit-appearance: none;
   display: block;
@@ -154,12 +154,12 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video tr
   accent-color: white;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim start"] {
+main.bg-black.text-white input[aria-label="Video trim start"] {
   position: relative;
   z-index: 2;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim end"] {
+main.bg-black.text-white input[aria-label="Video trim end"] {
   position: absolute;
   left: 0;
   bottom: 0;
@@ -167,22 +167,22 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video tr
   margin-top: 0;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim start"]::-webkit-slider-runnable-track,
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim end"]::-webkit-slider-runnable-track {
+main.bg-black.text-white input[aria-label="Video trim start"]::-webkit-slider-runnable-track,
+main.bg-black.text-white input[aria-label="Video trim end"]::-webkit-slider-runnable-track {
   height: 0.3rem;
   border-radius: 999px;
   background: transparent;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim start"]::-moz-range-track,
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim end"]::-moz-range-track {
+main.bg-black.text-white input[aria-label="Video trim start"]::-moz-range-track,
+main.bg-black.text-white input[aria-label="Video trim end"]::-moz-range-track {
   height: 0.3rem;
   border-radius: 999px;
   background: transparent;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim start"]::-webkit-slider-thumb,
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim end"]::-webkit-slider-thumb {
+main.bg-black.text-white input[aria-label="Video trim start"]::-webkit-slider-thumb,
+main.bg-black.text-white input[aria-label="Video trim end"]::-webkit-slider-thumb {
   appearance: none;
   -webkit-appearance: none;
   width: 1rem;
@@ -195,8 +195,8 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video tr
   cursor: ew-resize;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim start"]::-moz-range-thumb,
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim end"]::-moz-range-thumb {
+main.bg-black.text-white input[aria-label="Video trim start"]::-moz-range-thumb,
+main.bg-black.text-white input[aria-label="Video trim end"]::-moz-range-thumb {
   width: 1rem;
   height: 1.75rem;
   border: 2px solid #000;
@@ -207,70 +207,70 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video tr
 }
 
 /* The start rail supplies the single visible baseline; the end rail only supplies its handle. */
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim start"]::-webkit-slider-runnable-track {
+main.bg-black.text-white input[aria-label="Video trim start"]::-webkit-slider-runnable-track {
   background: rgba(255, 255, 255, 0.22);
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim start"]::-moz-range-track {
+main.bg-black.text-white input[aria-label="Video trim start"]::-moz-range-track {
   background: rgba(255, 255, 255, 0.22);
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim end"]::-webkit-slider-thumb,
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim start"]::-webkit-slider-thumb {
+main.bg-black.text-white input[aria-label="Video trim end"]::-webkit-slider-thumb,
+main.bg-black.text-white input[aria-label="Video trim start"]::-webkit-slider-thumb {
   transition: transform 120ms ease, box-shadow 120ms ease;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim end"]:active::-webkit-slider-thumb,
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white input[aria-label="Video trim start"]:active::-webkit-slider-thumb {
+main.bg-black.text-white input[aria-label="Video trim end"]:active::-webkit-slider-thumb,
+main.bg-black.text-white input[aria-label="Video trim start"]:active::-webkit-slider-thumb {
   transform: scale(1.08);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(255, 255, 255, 0.14);
 }
 
 /* Premium Media Studio: visual language inspired by the supplied mobile editor reference. */
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white {
+main.bg-black.text-white {
   background:
     radial-gradient(circle at 50% 32%, rgba(255,255,255,0.045), transparent 38%),
     #050505;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > header {
+main.bg-black.text-white > header {
   border-bottom: 0;
   background: linear-gradient(to bottom, rgba(0,0,0,0.78), rgba(0,0,0,0));
   box-shadow: none;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > header button:first-child,
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > header button:last-child {
+main.bg-black.text-white > header button:first-child,
+main.bg-black.text-white > header button:last-child {
   border-radius: 999px;
   background: rgba(255,255,255,0.92);
   color: #111;
   box-shadow: 0 5px 18px rgba(0,0,0,0.28);
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > header button:last-child {
+main.bg-black.text-white > header button:last-child {
   min-width: 4.8rem;
   justify-content: center;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > header h1 {
+main.bg-black.text-white > header h1 {
   color: rgba(255,255,255,0.92);
   text-shadow: 0 1px 8px rgba(0,0,0,0.55);
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child {
+main.bg-black.text-white > section > div:first-child {
   background:
     radial-gradient(circle at 50% 45%, rgba(255,255,255,0.035), transparent 45%),
     #070707;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child video,
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child img {
+main.bg-black.text-white > section > div:first-child video,
+main.bg-black.text-white > section > div:first-child img {
   border-radius: 18px;
   box-shadow: 0 24px 70px rgba(0,0,0,0.52);
 }
 
 /* Floating editor action over the media, matching the reference's compact controls. */
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child > button {
+main.bg-black.text-white > section > div:first-child > button {
   width: 2.15rem;
   height: 2.15rem;
   padding: 0;
@@ -282,7 +282,7 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-chil
 }
 
 /* Bottom dock becomes a compact, touch-first studio surface. */
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child {
+main.bg-black.text-white > section > div:last-child {
   position: relative;
   z-index: 10;
   margin-top: -0.15rem;
@@ -293,14 +293,14 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child
   box-shadow: 0 -20px 50px rgba(0,0,0,0.48);
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child > div:first-child {
+main.bg-black.text-white > section > div:last-child > div:first-child {
   position: relative;
   margin-bottom: 0.55rem;
   padding: 0.1rem 0.2rem 0.55rem;
   border-bottom: 1px solid rgba(255,255,255,0.08);
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child > div:first-child::before {
+main.bg-black.text-white > section > div:last-child > div:first-child::before {
   content: "";
   display: block;
   width: 2.2rem;
@@ -310,7 +310,7 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child
   background: rgba(255,255,255,0.28);
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child > div:first-child > button {
+main.bg-black.text-white > section > div:last-child > div:first-child > button {
   min-width: 4.3rem;
   min-height: 2rem;
   padding: 0.45rem 0.7rem;
@@ -319,14 +319,14 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child
   letter-spacing: 0.01em;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child > div:first-child > button[aria-pressed="true"] {
+main.bg-black.text-white > section > div:last-child > div:first-child > button[aria-pressed="true"] {
   background: #fff;
   color: #050505;
   box-shadow: 0 3px 12px rgba(255,255,255,0.12);
 }
 
 /* Filter presets become circular swatches like the reference editor. */
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child button.group {
+main.bg-black.text-white > section > div:last-child button.group {
   width: 3.15rem;
   border-radius: 999px;
   padding: 0;
@@ -334,19 +334,19 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child
   box-shadow: none;
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child button.group > div {
+main.bg-black.text-white > section > div:last-child button.group > div {
   width: 3rem;
   height: 3rem;
   border-radius: 999px;
   border: 2px solid rgba(255,255,255,0.16);
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child button.group[aria-pressed="true"] > div {
+main.bg-black.text-white > section > div:last-child button.group[aria-pressed="true"] > div {
   border-color: #fff;
   box-shadow: 0 0 0 2px rgba(255,255,255,0.18), 0 5px 18px rgba(0,0,0,0.35);
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child button.group > span {
+main.bg-black.text-white > section > div:last-child button.group > span {
   margin-top: 0.25rem;
   color: rgba(255,255,255,0.58);
   font-size: 0.52rem;
@@ -354,29 +354,29 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child
 }
 
 /* Adjust controls: dense, polished slider cards instead of oversized desktop panels. */
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child label {
+main.bg-black.text-white > section > div:last-child label {
   border-radius: 1rem;
   border: 1px solid rgba(255,255,255,0.06);
   background: rgba(255,255,255,0.035);
 }
 
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child input[type="range"]:not([aria-label^="Video trim"]) {
+main.bg-black.text-white > section > div:last-child input[type="range"]:not([aria-label^="Video trim"]) {
   height: 1.25rem;
   accent-color: #fff;
 }
 
 /* Crop / transform controls use the same tactile language. */
-main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child button:not(.group) {
+main.bg-black.text-white > section > div:last-child button:not(.group) {
   -webkit-tap-highlight-color: transparent;
 }
 
 /* Keep the editor readable on larger production screens while retaining the mobile-first dock. */
 @media (min-width: 641px) {
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section {
+  main.bg-black.text-white > section {
     max-width: 1100px;
   }
 
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:first-child {
+  main.bg-black.text-white > section > div:first-child {
     min-height: 56vh;
     max-height: calc(100vh - 280px);
     border-radius: 30px;
@@ -384,7 +384,7 @@ main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child
     border: 1px solid rgba(255,255,255,0.07);
   }
 
-  main.min-h-\[calc\(100vh-64px\)\].bg-black.text-white > section > div:last-child {
+  main.bg-black.text-white > section > div:last-child {
     max-width: 760px;
     margin-inline: auto;
   }
@@ -406,5 +406,59 @@ article video {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+
+/* Focused editor layout: compact controls, stable preview, and no app-nav overlap. */
+main.bg-black.text-white {
+  position: fixed; inset: 0; z-index: 100; width: 100%; height: 100dvh;
+  min-height: 0; overflow: hidden; isolation: isolate;
+}
+main.bg-black.text-white > header { flex: 0 0 3.5rem; }
+main.bg-black.text-white > section {
+  min-height: 0; height: auto; flex: 1 1 auto; overflow: hidden;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+main.bg-black.text-white > section > div:first-child { min-height: 0; flex: 1 1 auto; overflow: hidden; }
+main.bg-black.text-white > section > div:first-child > div[aria-label="Drag photo to reposition crop"] {
+  flex: 0 0 auto; touch-action: none; border-radius: 12px; background: #080808;
+}
+main.bg-black.text-white > section > div:first-child > div[aria-label="Drag photo to reposition crop"] img {
+  display: block; width: 100%; height: 100%; max-width: none; max-height: none;
+  object-fit: cover; user-select: none; -webkit-user-drag: none;
+}
+main.bg-black.text-white > section > div:last-child {
+  flex: 0 0 auto; max-height: 34dvh; overflow-y: auto;
+  padding: 0.45rem 0.65rem max(0.45rem, env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0; box-shadow: 0 -8px 22px rgba(0,0,0,0.24);
+}
+main.bg-black.text-white > section > div:last-child > div:first-child {
+  gap: 0.3rem; margin-bottom: 0.35rem; padding: 0.2rem 0.1rem 0.45rem;
+}
+main.bg-black.text-white > section > div:last-child > div:first-child > button {
+  min-width: max-content; height: 1.8rem; min-height: 1.8rem;
+  padding: 0.25rem 0.65rem; font-size: 0.58rem; letter-spacing: 0.025em;
+}
+main.bg-black.text-white > section > div:last-child label {
+  min-height: 0; padding: 0.45rem 0.6rem; border-radius: 0.7rem;
+}
+main.bg-black.text-white > section > div:last-child label input[type="range"] { margin-top: 0.2rem; height: 0.85rem; }
+main.bg-black.text-white > section > div:last-child button.group { width: 2.8rem; min-width: 2.8rem; padding: 0.05rem; }
+main.bg-black.text-white > section > div:last-child button.group > div {
+  width: 2.5rem; height: 2.5rem; border-width: 1px;
+}
+main.bg-black.text-white > section > div:last-child button.group > span {
+  max-width: 2.55rem; margin-top: 0.15rem; font-size: 0.48rem;
+}
+main.bg-black.text-white > section > div:last-child button { -webkit-tap-highlight-color: transparent; }
+main.bg-black.text-white > section > div:last-child button:focus-visible,
+main.bg-black.text-white > header button:focus-visible { outline: 2px solid rgba(255,255,255,0.7); outline-offset: 2px; }
+main.bg-black.text-white > section > div:last-child input[type="range"] { accent-color: #fff; }
+@media (max-width: 640px) {
+  main.bg-black.text-white > header { height: 3.5rem; min-height: 3.5rem; padding-inline: 0.7rem; }
+  main.bg-black.text-white > section > div:last-child { max-height: 36dvh; padding-inline: 0.55rem; }
+  main.bg-black.text-white > section > div:last-child > div:first-child > button {
+    height: 1.75rem; min-height: 1.75rem; padding-inline: 0.55rem; font-size: 0.55rem;
   }
 }
