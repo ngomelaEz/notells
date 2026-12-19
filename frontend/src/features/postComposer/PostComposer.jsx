@@ -95,6 +95,8 @@ export const PostComposer = () => {
   const [edits, setEdits] = useState(DEFAULT_EDITS);
   const [editing, setEditing] = useState(false);
   const [compareOriginal, setCompareOriginal] = useState(false);
+  const cropStageRef = useRef(null);
+  const cropDragRef = useRef(null);
   const [trimDuration, setTrimDuration] = useState(0);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
@@ -386,11 +388,40 @@ export const PostComposer = () => {
         {displayError && <div role="alert" className="mx-auto max-w-3xl px-4 pt-3 text-sm font-medium text-red-300">{displayError}</div>}
 
         <section className="mx-auto flex min-h-[calc(100vh-56px)] w-full max-w-3xl flex-col px-0 pb-3 sm:min-h-[calc(100vh-64px)] sm:px-3 sm:pb-4">
-          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black sm:mt-3 sm:rounded-[28px] sm:ring-1 sm:ring-white/10">
+          <div
+            ref={cropStageRef}
+            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black sm:mt-3 sm:rounded-[28px] sm:ring-1 sm:ring-white/10"
+            onPointerMove={(event) => {
+              const drag = cropDragRef.current;
+              if (!drag || editorTab !== "Crop" || editing || compareOriginal) return;
+              const rect = cropStageRef.current?.getBoundingClientRect();
+              if (!rect) return;
+              const dx = event.clientX - drag.x;
+              const dy = event.clientY - drag.y;
+              drag.x = event.clientX;
+              drag.y = event.clientY;
+              updateEdit("cropX", Math.max(0, Math.min(100, (edits.cropX ?? 50) - (dx / rect.width) * 100)));
+              updateEdit("cropY", Math.max(0, Math.min(100, (edits.cropY ?? 50) - (dy / rect.height) * 100)));
+            }}
+            onPointerUp={(event) => { cropDragRef.current = null; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
+            onPointerCancel={() => { cropDragRef.current = null; }}
+          >
             {kind === "video" ? (
               <MediaVideoPlayer src={previewUrl} onLoadedMetadata={handleVideoMetadata} className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={mediaStyle} />
             ) : (
-              <img src={previewUrl} alt="Editing preview" className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={compareOriginal ? undefined : mediaStyle} />
+              <img
+                src={previewUrl}
+                alt="Editing preview"
+                draggable={false}
+                onPointerDown={(event) => {
+                  if (editorTab !== "Crop" || edits.crop === "original" || editing || compareOriginal || event.button !== 0) return;
+                  event.preventDefault();
+                  cropDragRef.current = { x: event.clientX, y: event.clientY };
+                  event.currentTarget.parentElement?.setPointerCapture?.(event.pointerId);
+                }}
+                className={`max-h-[72vh] max-w-full object-contain sm:max-h-[64vh] ${editorTab === "Crop" && edits.crop !== "original" ? "cursor-grab active:cursor-grabbing touch-none" : ""}`}
+                style={compareOriginal ? undefined : mediaStyle}
+              />
             )}
             {kind === "image" && (
               <button type="button" onClick={() => setCompareOriginal((value) => !value)} aria-pressed={compareOriginal} className={`absolute right-3 top-3 flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-white backdrop-blur ${compareOriginal ? "bg-white text-black" : "bg-black/65 hover:bg-black/85"} ${editorButton}`}>
@@ -469,7 +500,12 @@ export const PostComposer = () => {
             )}
 
             {editorTab === "Crop" && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div><p className="text-xs font-bold text-white">Crop & position</p><p className="mt-1 text-[11px] text-white/45">Choose a framing preset, then drag the photo in the preview to place the subject exactly where you want.</p></div>
+                  <button type="button" onClick={() => { updateEdit("cropX", 50); updateEdit("cropY", 50); }} disabled={editing || edits.crop === "original"} className="shrink-0 rounded-full border border-white/10 px-3 py-2 text-[10px] font-bold text-white/70 hover:bg-white/10 disabled:opacity-40">Recenter</button>
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-1">
                 {CROP_RATIOS.map((ratio) => {
                   const selected = edits.crop === ratio.id;
                   return (
@@ -478,8 +514,9 @@ export const PostComposer = () => {
                     </button>
                   );
                 })}
+                </div>
                 {edits.crop !== "original" && (
-                  <div className="mt-3 grid w-full gap-3 rounded-2xl bg-white/[0.04] p-3 sm:grid-cols-2">
+                  <div className="grid w-full gap-3 rounded-2xl bg-white/[0.04] p-3 sm:grid-cols-2">
                     <label className="block text-[11px] font-semibold text-white/65">
                       Horizontal position <span className="float-right tabular-nums text-white">{edits.cropX ?? 50}%</span>
                       <input aria-label="Crop horizontal position" type="range" min="0" max="100" value={edits.cropX ?? 50} onChange={(event) => updateEdit("cropX", Number(event.target.value))} disabled={editing} className="mt-2 w-full accent-white" />
@@ -507,7 +544,7 @@ export const PostComposer = () => {
           </div>
 
           {kind === "video" && <p className="px-3 pt-2 text-center text-[10px] text-white/40 sm:text-[11px]">Video editing currently supports local trimming only. Other image-only tools are disabled so the published file always matches the editor.</p>}
-          {kind === "image" && <p className="px-3 pt-2 text-center text-[10px] text-white/35 sm:text-[11px]">Edits are rendered locally only when you press Done. Cancel keeps the current media unchanged.</p>}
+          {kind === "image" && <p className="px-3 pt-2 text-center text-[10px] text-white/35 sm:text-[11px]">{editorTab === "Crop" && edits.crop !== "original" ? "Drag directly on the photo to reposition the crop. Use the sliders for precise placement; Done applies it and Cancel discards it." : "Edits are rendered locally only when you press Done. Cancel keeps the current media unchanged."}</p>}
         </section>
       </main>
     );
