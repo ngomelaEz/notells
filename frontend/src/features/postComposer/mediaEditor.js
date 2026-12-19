@@ -39,7 +39,7 @@ const getCropRatio = (id) => id === "free" ? null : CROP_RATIOS.find((item) => i
 
 export const getMediaStyle = (edits) => ({
   filter: `${getFilter(edits.filter)} brightness(${edits.brightness}%) contrast(${edits.contrast}%) saturate(${edits.saturation}%)`,
-  transform: `${edits.flipX ? "scaleX(-1) " : ""}rotate(${edits.rotation}deg)`,
+  transform: `${edits.flipX ? "scaleX(-1) " : ""}rotate(${edits.rotation}deg) scale(${edits.crop === "free" ? 100 / Math.max(edits.cropWidth ?? 80, edits.cropHeight ?? 80) : 1})`,
   transformOrigin: "center center",
   transition: "filter 180ms ease, transform 180ms ease",
   willChange: "filter, transform",
