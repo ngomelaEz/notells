@@ -13,7 +13,7 @@ export const channelAPI = {
   update: async (id, payload) => (await channelClient.patch(`/v1/channels/${id}`, payload)).data,
   remove: async (id) => (await channelClient.delete(`/v1/channels/${id}`)).data,
   follow: async (id) => (await channelClient.post(`/v1/channels/${id}/follow`)).data,
-  unfollow: async (id) => (await channelClient.delete(`/v1/channels/${id}/follow`)).data,
+  unfollow: async (id) => (await channelClient.delete(`/v1/channels/${id}/follow`)).data,\n  membership: async (id) => (await channelClient.get(`/v1/channels/${id}/membership`)).data,
   subscribe: async (id) => (await channelClient.post(`/v1/channels/${id}/subscribe`)).data,
   unsubscribe: async (id) => (await channelClient.delete(`/v1/channels/${id}/subscribe`)).data,
   studioPrograms: async (id) => (await channelClient.get(`/v1/channels/${id}/studio/programs`)).data,
