@@ -200,7 +200,9 @@ export const PostComposer = () => {
     const naturalWidth = image?.naturalWidth ?? 0;
     const naturalHeight = image?.naturalHeight ?? 0;
     if (!rect.width || !rect.height || !naturalWidth || !naturalHeight) return;
-    const scale = Math.max(rect.width / naturalWidth, rect.height / naturalHeight);
+    const coverScale = Math.max(rect.width / naturalWidth, rect.height / naturalHeight);
+    const freeCropZoom = edits.crop === "free" ? 100 / Math.max(edits.cropWidth ?? 80, edits.cropHeight ?? 80) : 1;
+    const scale = coverScale * freeCropZoom;
     const overflowX = Math.max(0, naturalWidth * scale - rect.width);
     const overflowY = Math.max(0, naturalHeight * scale - rect.height);
     event.preventDefault();
