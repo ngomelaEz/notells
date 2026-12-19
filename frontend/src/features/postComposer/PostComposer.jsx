@@ -217,7 +217,6 @@ export const PostComposer = () => {
     const next = Math.max(0, Math.min(Number(value) || 0, Math.max(0, trimEnd - 0.1)));
     setTrimStart(Math.min(next, Math.max(0, trimDuration - 0.1)));
   };
-
   const updateTrimEnd = (value) => {
     const next = Math.min(trimDuration, Math.max(Number(value) || 0, trimStart + 0.1));
     setTrimEnd(next);
@@ -376,23 +375,22 @@ export const PostComposer = () => {
 
   if (step === "edit") {
     return (
-      <main className="flex h-dvh min-h-0 flex-col overflow-hidden bg-neutral-950 text-white">
-        <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-neutral-950/95 px-3 backdrop-blur-xl sm:h-16 sm:px-5">
+      <main className="fixed inset-0 z-[60] flex h-[100dvh] w-full flex-col overflow-hidden overscroll-none bg-neutral-950 text-white">
+        <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-neutral-950 px-3 sm:px-5">
           <button type="button" onClick={cancelEditor} disabled={editing} className={`flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white ${editorButton}`}>
             <ChevronLeft size={20} /> <span>Back</span>
           </button>
-          <h1 className="text-[15px] font-bold sm:text-[16px]">Edit {kind === "video" ? "video" : "photo"}</h1>
           <button type="button" onClick={applyEdits} disabled={editing} className={`flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-bold text-black shadow-sm hover:bg-white/90 ${editorButton}`}>
-            {editing ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {editing ? "Rendering" : "Done"}
+            {editing ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {editing ? "Rendering" : "Share"}
           </button>
         </header>
 
-        {displayError && <div role="alert" className="mx-auto max-w-3xl px-4 pt-3 text-sm font-medium text-red-300">{displayError}</div>}
+        {displayError && <div role="alert" className="pointer-events-none absolute left-3 right-3 top-16 z-40 mx-auto max-w-3xl rounded-xl border border-red-400/20 bg-neutral-900/95 px-3 py-2 text-sm font-medium text-red-300 shadow-lg">{displayError}</div>}
 
-        <section className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-3 overflow-hidden p-2 sm:gap-4 sm:p-4 lg:p-5">
+        <section className="flex min-h-0 w-full flex-1 flex-col gap-2 overflow-hidden p-2">
           <div
             ref={cropStageRef}
-            className="relative flex min-h-[180px] flex-1 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl ring-1 ring-white/[0.03] sm:min-h-0 sm:rounded-[26px]"
+            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl ring-1 ring-white/[0.03]"
             onPointerMove={(event) => {
               const drag = cropDragRef.current;
               if (!drag || editorTab !== "Crop" || editing || compareOriginal) return;
@@ -409,7 +407,7 @@ export const PostComposer = () => {
             onPointerCancel={() => { cropDragRef.current = null; }}
           >
             {kind === "video" ? (
-              <MediaVideoPlayer src={previewUrl} onLoadedMetadata={handleVideoMetadata} className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={mediaStyle} />
+              <MediaVideoPlayer src={previewUrl} onLoadedMetadata={handleVideoMetadata} className="h-full w-full object-contain" style={mediaStyle} />
             ) : (
               <img
                 src={previewUrl}
@@ -421,7 +419,7 @@ export const PostComposer = () => {
                   cropDragRef.current = { x: event.clientX, y: event.clientY };
                   event.currentTarget.parentElement?.setPointerCapture?.(event.pointerId);
                 }}
-                className={`max-h-[72vh] max-w-full object-contain sm:max-h-[64vh] ${editorTab === "Crop" && edits.crop !== "original" ? "cursor-grab active:cursor-grabbing touch-none" : ""}`}
+                className={`h-full w-full object-contain ${editorTab === "Crop" && edits.crop !== "original" ? "cursor-grab active:cursor-grabbing touch-none" : ""}`}
                 style={compareOriginal ? undefined : mediaStyle}
               />
             )}
@@ -433,7 +431,7 @@ export const PostComposer = () => {
             <button type="button" onClick={autoFix} disabled={editing || kind !== "image"} aria-label="Auto fix" className={`absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/65 px-3 py-2 text-xs font-bold text-white backdrop-blur hover:bg-black/85 ${editorButton}`}><Sparkles size={14} /> Auto Fix</button>
           </div>
 
-          <div className="max-h-[42dvh] shrink-0 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-neutral-900/95 p-3 shadow-xl sm:max-h-[38dvh] sm:rounded-[24px] sm:p-4">
+          <div className="max-h-[34dvh] min-h-[150px] shrink-0 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-neutral-900/95 p-3 shadow-xl [scrollbar-width:thin] sm:rounded-[24px] sm:p-4">
             <div className="mb-3 flex gap-1.5 overflow-x-auto border-b border-white/10 pb-3 sm:mb-4" role="tablist" aria-label="Editor tools">
               {EDITOR_TABS.map((tab) => {
                 const disabled = kind === "video" ? tab !== "Trim" : tab === "Trim";
@@ -557,8 +555,6 @@ export const PostComposer = () => {
             )}
           </div>
 
-          {kind === "video" && <p className="px-3 pt-2 text-center text-[10px] text-white/40 sm:text-[11px]">Video editing currently supports local trimming only. Other image-only tools are disabled so the published file always matches the editor.</p>}
-          {kind === "image" && <p className="px-3 pt-2 text-center text-[10px] text-white/35 sm:text-[11px]">{editorTab === "Crop" && edits.crop !== "original" ? "Drag directly on the photo to reposition the crop. Use the sliders for precise placement; Done applies it and Cancel discards it." : "Edits are rendered locally only when you press Done. Cancel keeps the current media unchanged."}</p>}
         </section>
       </main>
     );
