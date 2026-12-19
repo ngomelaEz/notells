@@ -283,7 +283,7 @@ export const PostComposer = () => {
       trimSnapshotRef.current = { start: trimStart, end: trimEnd };
     }
 
-    setStep("preview");
+    setStep("share");
   };
 
   const handleShare = async () => {
