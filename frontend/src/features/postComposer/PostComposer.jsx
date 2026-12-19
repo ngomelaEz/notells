@@ -24,6 +24,7 @@ import { postsAPI } from "../../services/post/postsApi";
 import { uploadAPI } from "../../services/post/UploadApi";
 import { CROP_RATIOS, DEFAULT_EDITS, FILTERS, exportEditedImage, getMediaStyle, trimVideo } from "./mediaEditor";
 import { MusicPicker } from "./MusicPicker";
+import { MediaVideoPlayer } from "./MediaVideoPlayer";
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 const MAX_CAPTION_LENGTH = 2000;
@@ -332,7 +333,7 @@ export const PostComposer = () => {
         <section className="mx-auto flex min-h-[calc(100vh-56px)] w-full max-w-3xl flex-col px-0 pb-3 sm:min-h-[calc(100vh-64px)] sm:px-3 sm:pb-4">
           <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black sm:mt-3 sm:rounded-[28px] sm:ring-1 sm:ring-white/10">
             {kind === "video" ? (
-              <video src={previewUrl} controls playsInline preload="metadata" onLoadedMetadata={handleVideoMetadata} className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={mediaStyle} />
+              <MediaVideoPlayer src={previewUrl} onLoadedMetadata={handleVideoMetadata} className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={mediaStyle} />
             ) : (
               <img src={previewUrl} alt="Editing preview" className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={mediaStyle} />
             )}
@@ -451,7 +452,7 @@ export const PostComposer = () => {
           {displayError && <div role="alert" className="mx-1 mt-4 rounded-2xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm font-medium text-red-200">{displayError}</div>}
           <div className="mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-neutral-900 shadow-xl sm:grid sm:grid-cols-[minmax(280px,0.9fr)_1.1fr]">
             <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-black sm:aspect-auto sm:min-h-[460px]">
-              {kind === "video" ? <video src={previewUrl} controls playsInline className="h-full w-full object-contain" /> : <img src={previewUrl} alt="Post preview" className="h-full w-full object-contain" />}
+              {kind === "video" ? <MediaVideoPlayer src={previewUrl} className="h-full w-full object-contain" /> : <img src={previewUrl} alt="Post preview" className="h-full w-full object-contain" />}
             </div>
             <div className="flex min-w-0 flex-col p-4 sm:p-5">
               <div className="flex items-center gap-3 border-b border-white/10 pb-4">
@@ -488,7 +489,7 @@ export const PostComposer = () => {
 
           <div className="mt-4 overflow-hidden rounded-[28px] bg-neutral-950 shadow-xl">
             <div className="relative flex h-[min(68dvh,720px)] min-h-[420px] items-center justify-center overflow-hidden bg-black">
-              {kind === "video" ? <video src={previewUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" /> : <img src={previewUrl} alt="Post preview" className="h-full w-full object-contain" />}
+              {kind === "video" ? <MediaVideoPlayer src={previewUrl} className="h-full w-full object-contain" /> : <img src={previewUrl} alt="Post preview" className="h-full w-full object-contain" />}
               <button type="button" onClick={openEditor} disabled={uploading || loading} className={`absolute bottom-4 left-4 flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white shadow-lg ring-1 ring-white/15 backdrop-blur hover:bg-black/85 ${pressable} disabled:opacity-50`} aria-label="Edit media" title="Edit media"><Pencil size={17} /></button>
               <button type="button" onClick={reset} disabled={uploading || loading} className={`absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur hover:bg-black/85 ${pressable} disabled:opacity-50`} aria-label="Remove media"><X size={18} /></button>
               <span className="absolute right-4 bottom-4 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-2 text-[11px] font-bold text-white backdrop-blur">{kind === "video" ? <Video size={13} /> : <ImageIcon size={13} />}{kind === "video" ? "Video" : "Photo"}</span>
