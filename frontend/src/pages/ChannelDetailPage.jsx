@@ -13,15 +13,19 @@ export default function ChannelDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [following, setFollowing] = useState(false);
+  const [membership, setMembership] = useState(null);
+  const [followBusy, setFollowBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([channelAPI.get(id), channelAPI.programs(id), channelAPI.content(id)])
-      .then(([c, p, x]) => {
+    Promise.all([channelAPI.get(id), channelAPI.programs(id), channelAPI.content(id), channelAPI.membership(id).catch(() => null)])
+      .then(([c, p, x, m]) => {
         if (cancelled) return;
         setChannel(c);
         setPrograms(p.programs || []);
         setContent(x.content || []);
+        setMembership(m);
+        setFollowing(Boolean(m?.following));
       })
       .catch((e) => !cancelled && setError(getApiErrorMessage(e, "Unable to load channel.")))
       .finally(() => !cancelled && setLoading(false));
@@ -29,12 +33,19 @@ export default function ChannelDetailPage() {
   }, [id]);
 
   const follow = async () => {
+    if (followBusy) return;
+    setFollowBusy(true);
+    setError("");
     try {
       if (following) await channelAPI.unfollow(id);
       else await channelAPI.follow(id);
-      setFollowing((value) => !value);
+      const nextMembership = await channelAPI.membership(id);
+      setMembership(nextMembership);
+      setFollowing(Boolean(nextMembership.following));
     } catch (e) {
       setError(getApiErrorMessage(e, "Could not update channel follow."));
+    } finally {
+      setFollowBusy(false);
     }
   };
 
@@ -56,7 +67,7 @@ export default function ChannelDetailPage() {
             </div>
             <div className="pb-1"><h1 className="text-2xl font-black">{channel.name}</h1><p className="text-xs text-neutral-500">{channel.category || "General"} · {channel.type}</p></div>
           </div>
-          <button onClick={follow} className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900 px-4 text-xs font-black hover:bg-neutral-800"><UserPlus size={15} />{following ? "Following" : "Follow"}</button>
+          {channel.type === "PUBLIC" && !membership?.isOwner && !membership?.isTeamMember && <button onClick={follow} disabled={followBusy} className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900 px-4 text-xs font-black hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"><UserPlus size={15} />{followBusy ? "Updating…" : following ? "Following" : "Follow"}</button>}
         </div>
         <p className="mt-5 max-w-3xl text-sm leading-6 text-neutral-400">{channel.description || "This channel has not added a description yet."}</p>
         {error && <div className="mt-4 rounded-xl bg-red-950/30 p-3 text-xs text-red-300">{error}</div>}
