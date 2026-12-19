@@ -376,8 +376,8 @@ export const PostComposer = () => {
 
   if (step === "edit") {
     return (
-      <main className="min-h-[calc(100vh-64px)] bg-black text-white">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/10 bg-black/95 px-3 backdrop-blur-xl sm:h-16 sm:px-4">
+      <main className="flex h-dvh min-h-0 flex-col overflow-hidden bg-neutral-950 text-white">
+        <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-neutral-950/95 px-3 backdrop-blur-xl sm:h-16 sm:px-5">
           <button type="button" onClick={cancelEditor} disabled={editing} className={`flex h-10 items-center gap-1 rounded-full px-2 text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white ${editorButton}`}>
             <ChevronLeft size={20} /> <span>Cancel</span>
           </button>
@@ -389,10 +389,10 @@ export const PostComposer = () => {
 
         {displayError && <div role="alert" className="mx-auto max-w-3xl px-4 pt-3 text-sm font-medium text-red-300">{displayError}</div>}
 
-        <section className="mx-auto flex min-h-[calc(100vh-56px)] w-full max-w-3xl flex-col px-0 pb-3 sm:min-h-[calc(100vh-64px)] sm:px-3 sm:pb-4">
+        <section className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-3 overflow-hidden p-2 sm:gap-4 sm:p-4 lg:p-5">
           <div
             ref={cropStageRef}
-            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black sm:mt-3 sm:rounded-[28px] sm:ring-1 sm:ring-white/10"
+            className="relative flex min-h-[180px] flex-1 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl ring-1 ring-white/[0.03] sm:min-h-0 sm:rounded-[26px]"
             onPointerMove={(event) => {
               const drag = cropDragRef.current;
               if (!drag || editorTab !== "Crop" || editing || compareOriginal) return;
@@ -433,12 +433,12 @@ export const PostComposer = () => {
             <button type="button" onClick={autoFix} disabled={editing || kind !== "image"} aria-label="Auto fix" className={`absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/65 px-3 py-2 text-xs font-bold text-white backdrop-blur hover:bg-black/85 ${editorButton}`}><Sparkles size={14} /> Auto Fix</button>
           </div>
 
-          <div className="border-t border-white/10 bg-black px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2 sm:mt-3 sm:rounded-[24px] sm:border sm:bg-neutral-900 sm:p-3">
-            <div className="mb-2 flex gap-1 overflow-x-auto border-b border-white/10 pb-2 sm:mb-3 sm:border-0 sm:pb-0" role="tablist" aria-label="Editor tools">
+          <div className="max-h-[42dvh] shrink-0 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-neutral-900/95 p-3 shadow-xl sm:max-h-[38dvh] sm:rounded-[24px] sm:p-4">
+            <div className="mb-3 flex gap-1.5 overflow-x-auto border-b border-white/10 pb-3 sm:mb-4" role="tablist" aria-label="Editor tools">
               {EDITOR_TABS.map((tab) => {
                 const disabled = kind === "video" ? tab !== "Trim" : tab === "Trim";
                 return (
-                  <button key={tab} type="button" onClick={() => !disabled && setEditorTab(tab)} disabled={disabled} aria-pressed={editorTab === tab} className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold ${pressable} ${editorTab === tab ? "bg-white text-black" : "text-white/55 hover:bg-white/10 hover:text-white"} ${disabled ? "cursor-not-allowed opacity-30" : ""}`}>
+                  <button key={tab} type="button" onClick={() => !disabled && setEditorTab(tab)} disabled={disabled} aria-pressed={editorTab === tab} className={`shrink-0 rounded-xl border border-transparent px-4 py-2.5 text-xs font-bold ${pressable} ${editorTab === tab ? "bg-white text-black" : "text-white/55 hover:bg-white/10 hover:text-white"} ${disabled ? "cursor-not-allowed opacity-30" : ""}`}>
                     {tab}
                   </button>
                 );
