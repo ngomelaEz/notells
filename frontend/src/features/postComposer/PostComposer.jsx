@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Check,
   ChevronLeft,
+  Eye,
   Contrast,
   Crop,
   Image as ImageIcon,
@@ -91,6 +92,7 @@ export const PostComposer = () => {
   const [editorTab, setEditorTab] = useState("Adjust");
   const [edits, setEdits] = useState(DEFAULT_EDITS);
   const [editing, setEditing] = useState(false);
+  const [compareOriginal, setCompareOriginal] = useState(false);
   const [trimDuration, setTrimDuration] = useState(0);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
@@ -384,7 +386,12 @@ export const PostComposer = () => {
             {kind === "video" ? (
               <MediaVideoPlayer src={previewUrl} onLoadedMetadata={handleVideoMetadata} className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={mediaStyle} />
             ) : (
-              <img src={previewUrl} alt="Editing preview" className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={mediaStyle} />
+              <img src={previewUrl} alt="Editing preview" className="max-h-[72vh] max-w-full object-contain sm:max-h-[64vh]" style={compareOriginal ? undefined : mediaStyle} />
+            )}
+            {kind === "image" && (
+              <button type="button" onClick={() => setCompareOriginal((value) => !value)} aria-pressed={compareOriginal} className={`absolute right-3 top-3 flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-white backdrop-blur ${compareOriginal ? "bg-white text-black" : "bg-black/65 hover:bg-black/85"} ${editorButton}`}>
+                <Eye size={14} /> {compareOriginal ? "Original view" : "Compare original"}
+              </button>
             )}
             <button type="button" onClick={autoFix} disabled={editing || kind !== "image"} aria-label="Auto fix" className={`absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/65 px-3 py-2 text-xs font-bold text-white backdrop-blur hover:bg-black/85 ${editorButton}`}><Sparkles size={14} /> Auto Fix</button>
           </div>
