@@ -123,6 +123,7 @@ export const PostComposer = () => {
     });
     setFile(nextFile);
     setKind(fileKind(nextFile));
+    setCompareOriginal(false);
     setEdits(DEFAULT_EDITS);
     editSnapshotRef.current = DEFAULT_EDITS;
     setTrimDuration(0);
@@ -169,6 +170,7 @@ export const PostComposer = () => {
     editSnapshotRef.current = edits;
     trimSnapshotRef.current = { start: trimStart, end: trimEnd };
     setEditorTab(kind === "video" ? "Trim" : "Adjust");
+    setCompareOriginal(false);
     setLocalError("");
     setStep("edit");
   };
