@@ -34,20 +34,13 @@ export const getFilter = (id) => FILTERS.find((item) => item.id === id)?.css ?? 
 
 const getCropRatio = (id) => CROP_RATIOS.find((item) => item.id === id)?.value ?? null;
 
-export const getMediaStyle = (edits) => {
-  const ratio = getCropRatio(edits.crop);
-  const rotated = Math.abs(edits.rotation % 180) === 90;
-  const displayRatio = ratio ? (rotated ? 1 / ratio : ratio) : undefined;
-
-  return {
-    filter: `${getFilter(edits.filter)} brightness(${edits.brightness}%) contrast(${edits.contrast}%) saturate(${edits.saturation}%)`,
-    transform: `${edits.flipX ? "scaleX(-1) " : ""}rotate(${edits.rotation}deg)`,
-    transformOrigin: "center center",
-    transition: "filter 180ms ease, transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), aspect-ratio 220ms ease",
-    willChange: "filter, transform",
-    ...(displayRatio ? { aspectRatio: String(displayRatio), objectFit: "cover", objectPosition: `${edits.cropX ?? 50}% ${edits.cropY ?? 50}%` } : {}),
-  };
-};
+export const getMediaStyle = (edits) => ({
+  filter: `${getFilter(edits.filter)} brightness(${edits.brightness}%) contrast(${edits.contrast}%) saturate(${edits.saturation}%)`,
+  transform: `${edits.flipX ? "scaleX(-1) " : ""}rotate(${edits.rotation}deg)`,
+  transformOrigin: "center center",
+  transition: "filter 180ms ease, transform 180ms ease",
+  willChange: "filter, transform",
+});
 
 export const exportEditedImage = async (file, edits) => {
   const sourceUrl = URL.createObjectURL(file);
