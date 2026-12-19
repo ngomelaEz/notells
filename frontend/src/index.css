@@ -552,13 +552,13 @@ main.bg-black.text-white > section > div:last-child label input[type="range"] {
   height: 0.85rem;
   margin-top: 0.2rem;
 }
-main.bg-black.text-white > section > div:last-child .min-w-\\[78px\\] {
+main.bg-black.text-white > section > div:last-child .min-w-\[78px\] {
   min-width: 3.4rem;
   padding: 0.45rem 0.55rem;
   gap: 0.25rem;
   border-radius: 0.8rem;
 }
-main.bg-black.text-white > section > div:last-child .min-w-\\[78px\\] svg {
+main.bg-black.text-white > section > div:last-child .min-w-\[78px\] svg {
   width: 14px;
   height: 14px;
 }
