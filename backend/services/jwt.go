@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -76,6 +77,11 @@ func ValidateToken(tokenString, secret string) (*Claims, error) {
 	claims, ok := token.Claims.(*Claims)
 	if !ok || !token.Valid || claims.UserID == 0 {
 		return nil, errors.New("invalid or expired token claims")
+	}
+	// Bind the signed subject to the application user ID. This prevents a token
+	// with inconsistent identity claims from being accepted by the main API.
+	if claims.Subject != strconv.FormatUint(uint64(claims.UserID), 10) {
+		return nil, errors.New("token subject does not match user ID")
 	}
 	return claims, nil
 }
