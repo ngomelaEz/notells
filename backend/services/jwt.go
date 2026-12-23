@@ -1,6 +1,8 @@
 package services
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -27,6 +29,13 @@ func GenerateServiceToken(userID uint, email, secret string) (string, error) {
 }
 
 func generateToken(userID uint, email, secret string, lifetime time.Duration) (string, error) {
+	// Every user token gets a unique session identifier (JWT ID). Downstream
+	// services can use this stable identifier for shared revocation checks.
+	sessionIDBytes := make([]byte, 16)
+	if _, err := rand.Read(sessionIDBytes); err != nil {
+		return "", fmt.Errorf("failed to generate session ID: %w", err)
+	}
+	sessionID := hex.EncodeToString(sessionIDBytes)
 	if userID == 0 {
 		return "", errors.New("invalid user ID")
 	}
@@ -44,6 +53,7 @@ func generateToken(userID uint, email, secret string, lifetime time.Duration) (s
 			NotBefore: jwt.NewNumericDate(now),
 			Issuer:    "notell-api",
 			Subject:   fmt.Sprintf("%d", userID),
+			ID:        sessionID,
 		},
 	}
 
