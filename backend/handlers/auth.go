@@ -25,12 +25,33 @@ import (
  "gorm.io/gorm"
 )
 
-type AuthHandler struct { DB *gorm.DB; Config *config.Config }
-func NewAuthHandler(db *gorm.DB, cfg *config.Config) *AuthHandler { return &AuthHandler{DB: db, Config: cfg} }
+type AuthHandler struct { DB *gorm.DB; Config *config.Config; Sessions services.SessionStore }
+func NewAuthHandler(db *gorm.DB, cfg *config.Config, stores ...services.SessionStore) *AuthHandler {
+	h := &AuthHandler{DB: db, Config: cfg}
+	if len(stores) > 0 { h.Sessions = stores[0] }
+	return h
+}
 const sessionLifetime = 72 * time.Hour
 func (h *AuthHandler) setSessionCookie(c *gin.Context, name, value string, maxAge int) { c.SetSameSite(http.SameSiteNoneMode); c.SetCookie(name, value, maxAge, "/", "", h.Config.AppEnv == "production", true) }
 func (h *AuthHandler) setOAuthStateCookie(c *gin.Context, value string, maxAge int) { c.SetSameSite(http.SameSiteNoneMode); c.SetCookie("oauth_state", value, maxAge, "/", "", h.Config.AppEnv == "production", true) }
-func (h *AuthHandler) createSession(c *gin.Context, user models.User) error { token, err := services.GenerateToken(user.ID, user.Email, h.Config.JWTSecret); if err != nil { return err }; h.setSessionCookie(c, "auth_token", token, int(sessionLifetime.Seconds())); return nil }
+func (h *AuthHandler) createSession(c *gin.Context, user models.User) error {
+	if h.Sessions == nil {
+		if strings.EqualFold(h.Config.AppEnv, "production") { return errors.New("shared session store is unavailable") }
+		token, err := services.GenerateToken(user.ID, user.Email, h.Config.JWTSecret)
+		if err != nil { return err }
+		h.setSessionCookie(c, "auth_token", token, int(sessionLifetime.Seconds()))
+		return nil
+	}
+	sessionID, err := services.NewSessionID()
+	if err != nil { return err }
+	token, err := services.GenerateTokenWithSessionID(user.ID, user.Email, h.Config.JWTSecret, sessionID)
+	if err != nil { return err }
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+	defer cancel()
+	if err := h.Sessions.Register(ctx, sessionID, user.ID, sessionLifetime); err != nil { return fmt.Errorf("failed to register shared session: %w", err) }
+	h.setSessionCookie(c, "auth_token", token, int(sessionLifetime.Seconds()))
+	return nil
+}
 func (h *AuthHandler) clearSession(c *gin.Context) { h.setSessionCookie(c, "auth_token", "", -1) }
 type registerInput struct { Username string `json:"username" binding:"required,max=50"`; Email string `json:"email" binding:"required,email,max=254"`; Password string `json:"password" binding:"required,min=12,max=72"`; Country string `json:"country"`; City string `json:"city"`; Bio string `json:"bio"` }
 func (h *AuthHandler) Register(c *gin.Context) { var input registerInput; if err := c.ShouldBindJSON(&input); err != nil { c.JSON(400, gin.H{"message": "invalid registration details"}); return }; if len([]byte(input.Password)) < 12 || len([]byte(input.Password)) > 72 { c.JSON(400, gin.H{"message": "password must be between 12 and 72 bytes"}); return }; input.Username = strings.TrimSpace(input.Username); input.Email = strings.ToLower(strings.TrimSpace(input.Email)); input.Country = strings.TrimSpace(input.Country); input.City = strings.TrimSpace(input.City); input.Bio = strings.TrimSpace(input.Bio); if input.Username == "" { c.JSON(400, gin.H{"message": "username cannot be empty"}); return }; if len([]rune(input.Country)) > 100 || len([]rune(input.City)) > 100 || len([]rune(input.Bio)) > 2000 { c.JSON(400, gin.H{"message": "profile field is too long"}); return }; hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost); if err != nil { c.JSON(500, gin.H{"message": "failed hashing password"}); return }; hashString := string(hash); user := models.User{Username: input.Username, Email: input.Email, PasswordHash: &hashString}; if input.Country != "" { user.Country = &input.Country }; if input.City != "" { user.City = &input.City }; if input.Bio != "" { user.Bio = &input.Bio }; if err := h.DB.Create(&user).Error; err != nil { c.JSON(409, gin.H{"message": "username or email already exists"}); return }; if err := h.createSession(c, user); err != nil { c.JSON(500, gin.H{"message": "failed creating session"}); return }; c.JSON(201, gin.H{"message": "registered successfully"}) }
@@ -52,7 +73,10 @@ func (h *AuthHandler) ServiceToken(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to issue service token"})
 		return
 	}
-	token, err := services.GenerateServiceToken(user.ID, user.Email, h.Config.JWTSecret)
+	sessionID := c.GetString("sessionId")
+	var token string
+	var err error
+	if sessionID != "" { token, err = services.GenerateServiceTokenWithSessionID(user.ID, user.Email, h.Config.JWTSecret, sessionID) } else { token, err = services.GenerateServiceToken(user.ID, user.Email, h.Config.JWTSecret) }
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to issue service token"})
 		return
@@ -60,7 +84,23 @@ func (h *AuthHandler) ServiceToken(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"token": token, "tokenType": "Bearer", "expiresIn": int((15 * time.Minute).Seconds())})
 }
 
-func (h *AuthHandler) Logout(c *gin.Context) { h.clearSession(c); c.JSON(200, gin.H{"message": "logged out successfully"}) }
+func (h *AuthHandler) Logout(c *gin.Context) {
+	sessionID := c.GetString("sessionId")
+	if sessionID != "" {
+		if h.Sessions == nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"message": "session revocation is temporarily unavailable"})
+			return
+		}
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
+		if err := h.Sessions.Revoke(ctx, sessionID); err != nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"message": "session revocation failed; please retry"})
+			return
+		}
+	}
+	h.clearSession(c)
+	c.JSON(http.StatusOK, gin.H{"message": "logged out successfully"})
+}
 func validGiftCode(value string) bool { code := strings.ToUpper(strings.TrimSpace(value)); if len(code) != 6 { return false }; for _, r := range code { if (r < 'A' || r > 'Z') && (r < '0' || r > '9') { return false } }; return true }
 func generateOAuthState(secret, mode, giftCode, returnTo string) (string, error) { mode = strings.ToLower(strings.TrimSpace(mode)); if mode != "signup" { mode = "login" }; giftCode = strings.ToUpper(strings.TrimSpace(giftCode)); if !validGiftCode(giftCode) { giftCode = "" }; returnTo = normalizeOAuthReturnTo(returnTo); nonce := make([]byte, 32); if _, err := rand.Read(nonce); err != nil { return "", fmt.Errorf("failed to generate oauth state: %w", err) }; payload := fmt.Sprintf("%d|%s|%s|%s|%s", time.Now().Unix(), mode, giftCode, base64.RawURLEncoding.EncodeToString([]byte(returnTo)), hex.EncodeToString(nonce)); mac := hmac.New(sha256.New, []byte(secret)); _, _ = mac.Write([]byte(payload)); signed := payload + "|" + hex.EncodeToString(mac.Sum(nil)); return base64.RawURLEncoding.EncodeToString([]byte(signed)), nil }
 func verifyOAuthState(secret, encoded string) (string, string, string, error) { raw, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(encoded)); if err != nil { return "", "", "", errors.New("invalid oauth state") }; parts := strings.Split(string(raw), "|"); if len(parts) != 6 { return "", "", "", errors.New("invalid oauth state") }; ts, err := strconv.ParseInt(parts[0], 10, 64); if err != nil { return "", "", "", errors.New("invalid oauth state") }; age := time.Since(time.Unix(ts, 0)); if age < -2*time.Minute || age > 5*time.Minute { return "", "", "", errors.New("oauth state expired") }; mode := strings.ToLower(strings.TrimSpace(parts[1])); if mode != "login" && mode != "signup" { return "", "", "", errors.New("invalid oauth mode") }; giftCode := strings.ToUpper(strings.TrimSpace(parts[2])); if giftCode != "" && !validGiftCode(giftCode) { return "", "", "", errors.New("invalid gift code in oauth state") }; returnToBytes, err := base64.RawURLEncoding.DecodeString(parts[3]); if err != nil { return "", "", "", errors.New("invalid oauth return path") }; returnTo := normalizeOAuthReturnTo(string(returnToBytes)); if returnTo != string(returnToBytes) { return "", "", "", errors.New("invalid oauth return path") }; mac := hmac.New(sha256.New, []byte(secret)); _, _ = mac.Write([]byte(strings.Join(parts[:5], "|"))); expected := hex.EncodeToString(mac.Sum(nil)); if !hmac.Equal([]byte(expected), []byte(parts[5])) { return "", "", "", errors.New("invalid oauth state") }; return mode, giftCode, returnTo, nil }
