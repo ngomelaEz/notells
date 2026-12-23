@@ -14,8 +14,24 @@ func TestValidateTokenRequiresMatchingSubject(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateToken() error = %v", err)
 	}
-	if _, err := ValidateToken(valid, secret); err != nil {
+	validated, err := ValidateToken(valid, secret)
+	if err != nil {
 		t.Fatalf("ValidateToken() rejected valid token: %v", err)
+	}
+	if validated.ID == "" {
+		t.Fatal("GenerateToken() did not assign a session ID (JWT ID)")
+	}
+
+	second, err := GenerateToken(42, "user@example.com", secret)
+	if err != nil {
+		t.Fatalf("GenerateToken() second token error = %v", err)
+	}
+	secondClaims, err := ValidateToken(second, secret)
+	if err != nil {
+		t.Fatalf("ValidateToken() rejected second valid token: %v", err)
+	}
+	if secondClaims.ID == validated.ID {
+		t.Fatal("GenerateToken() reused a session ID")
 	}
 
 	claims := Claims{
