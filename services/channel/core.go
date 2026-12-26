@@ -5,6 +5,7 @@ import (
  "fmt"
  "log"
  "net/http"
+ "net/url"
  "os"
  "regexp"
  "strings"
@@ -17,6 +18,7 @@ import (
 type Config struct{ Port, DatabaseURL, JWTSecret, FrontendURL, Environment string }
 func getenv(k,f string)string{if v:=strings.TrimSpace(os.Getenv(k));v!=""{return v};return f}
 func loadConfig()Config{return Config{getenv("PORT","8080"),strings.TrimSpace(os.Getenv("DATABASE_URL")),strings.TrimSpace(os.Getenv("JWT_SECRET")),strings.TrimSpace(os.Getenv("FRONTEND_URL")),getenv("APP_ENV","development")}}
+func validateChannelConfig(cfg Config) error { if strings.EqualFold(cfg.Environment,"production") { if len(cfg.JWTSecret)<32 { return errors.New("JWT_SECRET must be at least 32 characters in production") }; u,err:=url.Parse(strings.TrimSpace(cfg.FrontendURL)); if err!=nil||u.Scheme!="https"||u.Host==""||u.User!=nil { return errors.New("FRONTEND_URL must be an absolute HTTPS URL in production") } }; return nil }
 type ChannelType string
 const(ChannelPublic ChannelType="PUBLIC";ChannelPrivate ChannelType="PRIVATE")
 type ChannelStatus string
@@ -31,7 +33,7 @@ type ChannelMember struct{ID uint64 `gorm:"primaryKey" json:"id"`;ChannelID uint
 type ChannelPlan struct{ID uint64 `gorm:"primaryKey" json:"id"`;Code string `gorm:"size:40;uniqueIndex;not null" json:"code"`;Name string `gorm:"size:80;not null" json:"name"`;MonthlyPriceCents int64 `gorm:"not null" json:"monthlyPriceCents"`;StorageBytes int64 `gorm:"not null" json:"storageBytes"`;LiveMinutes int64 `gorm:"not null" json:"liveMinutes"`;ManagerLimit int `gorm:"not null" json:"managerLimit"`;PrivateAllowed bool `gorm:"not null" json:"privateAllowed"`;MonetizationAllowed bool `gorm:"not null" json:"monetizationAllowed"`;Active bool `gorm:"not null;default:true" json:"active"`;CreatedAt time.Time `json:"createdAt"`;UpdatedAt time.Time `json:"updatedAt"`}
 type ChannelEntitlement struct{ID uint64 `gorm:"primaryKey" json:"id"`;ChannelID uint64 `gorm:"not null;uniqueIndex" json:"channelId"`;PlanCode string `gorm:"size:40;not null;index" json:"planCode"`;Status string `gorm:"size:16;not null;index"`;StorageBytesUsed int64 `gorm:"not null;default:0" json:"storageBytesUsed"`;LiveMinutesUsed int64 `gorm:"not null;default:0" json:"liveMinutesUsed"`;PeriodEndsAt *time.Time `json:"periodEndsAt,omitempty"`;CreatedAt time.Time `json:"createdAt"`;UpdatedAt time.Time `json:"updatedAt"`}
 type Claims struct{UserID uint64 `json:"userId"`;Email string `json:"email"`;jwt.RegisteredClaims}
-func auth(secret string)gin.HandlerFunc{return func(c *gin.Context){token:="";if h:=strings.TrimSpace(c.GetHeader("Authorization"));h!=""{p:=strings.Fields(h);if len(p)!=2||!strings.EqualFold(p[0],"Bearer"){c.AbortWithStatusJSON(401,gin.H{"message":"Invalid authorization header format"});return};token=p[1]};if token==""{token,_=c.Cookie("auth_token")};if token==""{c.AbortWithStatusJSON(401,gin.H{"message":"Authentication required"});return};claims:=&Claims{};t,err:=jwt.ParseWithClaims(token,claims,func(t *jwt.Token)(any,error){if t.Method!=jwt.SigningMethodHS256{return nil,errors.New("unexpected signing method")};return []byte(secret),nil},jwt.WithIssuer("notell-api"));if err!=nil||!t.Valid||claims.UserID==0{c.AbortWithStatusJSON(401,gin.H{"message":"Invalid or expired token"});return};c.Set("userId",claims.UserID);c.Set("email",claims.Email);c.Next()}}
+func auth(secret string)gin.HandlerFunc{return func(c *gin.Context){token:="";if h:=strings.TrimSpace(c.GetHeader("Authorization"));h!=""{p:=strings.Fields(h);if len(p)!=2||!strings.EqualFold(p[0],"Bearer"){c.AbortWithStatusJSON(401,gin.H{"message":"Invalid authorization header format"});return};token=p[1]};if token==""{token,_=c.Cookie("auth_token")};if token==""{c.AbortWithStatusJSON(401,gin.H{"message":"Authentication required"});return};claims:=&Claims{};t,err:=jwt.ParseWithClaims(token,claims,func(t *jwt.Token)(any,error){if t.Method!=jwt.SigningMethodHS256{return nil,errors.New("unexpected signing method")};return []byte(secret),nil},jwt.WithIssuer("notell-api"));if err!=nil||t==nil||!t.Valid||claims.UserID==0{c.AbortWithStatusJSON(401,gin.H{"message":"Invalid or expired token"});return};subject,subjectErr:=t.Claims.GetSubject();if subjectErr!=nil||subject!=fmt.Sprint(claims.UserID){c.AbortWithStatusJSON(401,gin.H{"message":"Invalid or expired token"});return};c.Set("userId",claims.UserID);c.Set("email",claims.Email);c.Next()}}
 func userID(c *gin.Context)uint64{v,_:=c.Get("userId");id,_:=v.(uint64);return id}
 var slugRE=regexp.MustCompile(`[^a-z0-9]+`)
 func makeSlug(n string)string{s:=strings.ToLower(strings.TrimSpace(n));s=slugRE.ReplaceAllString(s,"-");return strings.Trim(s,"-")}
@@ -52,3 +54,5 @@ func addMember(db *gorm.DB)gin.HandlerFunc{return func(c *gin.Context){var ch Ch
 func removeMember(db *gorm.DB)gin.HandlerFunc{return func(c *gin.Context){var ch Channel;if db.First(&ch,c.Param("id")).Error!=nil{c.JSON(404,gin.H{"message":"channel not found"});return};if ch.OwnerID!=userID(c){c.JSON(403,gin.H{"message":"owner access required"});return};if c.Param("userId")==fmt.Sprint(ch.OwnerID){c.JSON(409,gin.H{"message":"owner cannot be removed"});return};if err:=db.Where("channel_id=? AND user_id=? AND membership_type=?",ch.ID,c.Param("userId"),MembershipTeam).Delete(&ChannelMember{}).Error;err!=nil{c.JSON(500,gin.H{"message":"failed to remove member"});return};c.Status(204)}}
 
 var _ = log.Printf
+
+func channelCSRFProtection(frontendURL string) gin.HandlerFunc { parsed,_:=url.Parse(strings.TrimSpace(frontendURL)); allowed:=strings.ToLower(parsed.Scheme+"://"+parsed.Host); return func(c *gin.Context) { if c.Request.Method==http.MethodGet||c.Request.Method==http.MethodHead||c.Request.Method==http.MethodOptions||strings.TrimSpace(c.GetHeader("Authorization"))!="" { c.Next(); return }; if _,err:=c.Cookie("auth_token");err!=nil { c.Next(); return }; origin:=strings.ToLower(strings.TrimSpace(c.GetHeader("Origin"))); if allowed==""||origin!=allowed { c.AbortWithStatusJSON(http.StatusForbidden,gin.H{"message":"invalid request origin"});return }; c.Next() } }
