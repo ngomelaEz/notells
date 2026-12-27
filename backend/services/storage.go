@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -21,6 +20,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
 	"gorm.io/gorm"
 )
 
@@ -48,6 +48,33 @@ var mediaStorageRegistry struct {
 }
 
 const orphanMediaGracePeriod = time.Hour
+
+var (
+	ErrInvalidMediaRange = errors.New("invalid media range")
+	ErrMediaObjectNotFound = errors.New("media object not found")
+)
+
+func logB2StorageFailure(operation string, err error) {
+	if err == nil { return }
+	fields := map[string]any{
+		"operation": operation,
+		"error_type": fmt.Sprintf("%T", err),
+		"http_status": s3StatusCode(err),
+	}
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		fields["error_code"] = apiErr.ErrorCode()
+		fields["error_fault"] = fmt.Sprint(apiErr.ErrorFault())
+	}
+	observability.Event("MEDIA_STORAGE_FAILURE_DIAGNOSTIC", fields)
+	observability.MediaStorageFailed(operation, err)
+}
+
+// LogMediaStorageFailure records a safe diagnostic for failures at the media
+// HTTP boundary. Error messages, object keys, and credentials are never logged.
+func LogMediaStorageFailure(operation string, err error) {
+	logB2StorageFailure(operation, err)
+}
 
 func NewMediaStorage(cfg *config.Config) (MediaStorage, error) {
 	if strings.EqualFold(cfg.StorageDriver, "local") {
@@ -116,12 +143,12 @@ func (s *localMediaStorage) Open(_ context.Context, key, rng string) (io.ReadClo
 	p, err := cleanLocalMediaPath(key)
 	if err != nil { return nil, "", 0, "", err }
 	f, err := os.Open(p)
-	if err != nil { return nil, "", 0, "", err }
+	if err != nil { if errors.Is(err, os.ErrNotExist) { return nil, "", 0, "", fmt.Errorf("%w: %v", ErrMediaObjectNotFound, err) }; return nil, "", 0, "", err }
 	info, err := f.Stat()
 	if err != nil { f.Close(); return nil, "", 0, "", err }
 	ct := mimeTypeForExtension(strings.ToLower(filepath.Ext(p)))
 	start, end, ok := parseByteRange(rng, info.Size())
-	if rng != "" && !ok { f.Close(); return nil, "", 0, "", errors.New("invalid byte range") }
+	if rng != "" && !ok { f.Close(); return nil, "", 0, "", ErrInvalidMediaRange }
 	if ok {
 		if _, err = f.Seek(start, io.SeekStart); err != nil { f.Close(); return nil, "", 0, "", err }
 		return &limitedReadCloser{Reader: io.LimitReader(f, end-start+1), Closer: f}, ct, end-start+1, fmt.Sprintf("bytes %d-%d/%d", start, end, info.Size()), nil
@@ -144,12 +171,12 @@ func mimeTypeForExtension(ext string) string {
 
 func (s *s3MediaStorage) Put(ctx context.Context, key, path, contentType string) error {
 	f, err := os.Open(path)
-	if err != nil { observability.MediaStorageFailed("put_open", err); return fmt.Errorf("open media for B2 upload: %w", err) }
+	if err != nil { logB2StorageFailure("put_open", err); return fmt.Errorf("open media for B2 upload: %w", err) }
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil { return err }
 	_, err = s.client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key), Body: f, ContentType: aws.String(contentType), ContentLength: aws.Int64(info.Size()), CacheControl: aws.String("private, max-age=31536000, immutable")})
-	if err != nil { observability.MediaStorageFailed("put", err); return fmt.Errorf("upload media to Backblaze B2: %w", err) }
+	if err != nil { logB2StorageFailure("put", err); return fmt.Errorf("upload media to Backblaze B2: %w", err) }
 
 	// Confirm the object is visible in B2 and that the stored byte count matches
 	// the source before the upload handler records it as accepted.
@@ -158,11 +185,11 @@ func (s *s3MediaStorage) Put(ctx context.Context, key, path, contentType string)
 		Key:    aws.String(key),
 	})
 	if err != nil {
-		observability.MediaStorageFailed("verify_put", err)
+		logB2StorageFailure("verify_put", err)
 		return fmt.Errorf("verify uploaded media in Backblaze B2: %w", err)
 	}
 	if err := validateB2ObjectSize(info.Size(), head.ContentLength); err != nil {
-		observability.MediaStorageFailed("verify_put_size", err)
+		logB2StorageFailure("verify_put_size", err)
 		return fmt.Errorf("verify uploaded media size in Backblaze B2: %w", err)
 	}
 
@@ -180,7 +207,7 @@ func (s *s3MediaStorage) Put(ctx context.Context, key, path, contentType string)
 		}
 		return out.Body, nil
 	}); err != nil {
-		observability.MediaStorageFailed("verify_readback", err)
+		logB2StorageFailure("verify_readback", err)
 		return fmt.Errorf("verify uploaded media can be read from Backblaze B2: %w", err)
 	}
 	return nil
@@ -218,7 +245,7 @@ func validateB2ObjectSize(expected int64, actual *int64) error {
 
 func (s *s3MediaStorage) Delete(ctx context.Context, key string) error {
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
-	if err != nil { observability.MediaStorageFailed("delete", err); return fmt.Errorf("delete media from Backblaze B2: %w", err) }
+	if err != nil { logB2StorageFailure("delete", err); return fmt.Errorf("delete media from Backblaze B2: %w", err) }
 	return nil
 }
 
@@ -226,7 +253,7 @@ func (s *s3MediaStorage) Exists(ctx context.Context, key string) (bool, error) {
 	_, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
 	if err == nil { return true, nil }
 	if s3StatusCode(err) == 404 { return false, nil }
-	observability.MediaStorageFailed("exists", err)
+	logB2StorageFailure("exists", err)
 	return false, fmt.Errorf("check media in Backblaze B2: %w", err)
 }
 
@@ -240,11 +267,11 @@ func s3StatusCode(err error) int {
 func (s *s3MediaStorage) Open(ctx context.Context, key, rng string) (io.ReadCloser, string, int64, string, error) {
 	input := &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}
 	if rng != "" {
-		if !validOpenEndedByteRange(rng) { return nil, "", 0, "", errors.New("invalid byte range") }
+		if !validOpenEndedByteRange(rng) { return nil, "", 0, "", ErrInvalidMediaRange }
 		input.Range = aws.String(rng)
 	}
 	out, err := s.client.GetObject(ctx, input)
-	if err != nil { observability.MediaStorageFailed("open", err); return nil, "", 0, "", fmt.Errorf("read media from Backblaze B2: %w", err) }
+	if err != nil { if s3StatusCode(err) == 404 { return nil, "", 0, "", fmt.Errorf("%w: %v", ErrMediaObjectNotFound, err) }; logB2StorageFailure("open", err); return nil, "", 0, "", fmt.Errorf("read media from Backblaze B2: %w", err) }
 	contentType := "application/octet-stream"
 	if out.ContentType != nil && strings.TrimSpace(*out.ContentType) != "" { contentType = *out.ContentType }
 	var size int64
@@ -344,8 +371,8 @@ func StartMediaReconciler(ctx context.Context, storage MediaStorage, db *gorm.DB
 		reconcile := func() {
 			ReconcileMediaState(db)
 			if s, ok := storage.(*s3MediaStorage); ok {
-				if err := s.reconcile(ctx, db); err != nil { observability.MediaStorageFailed("reconcile", err); log.Printf("media reconciliation failed: %v", err) }
-				if err := ReconcileDatabaseMedia(ctx, storage, db); err != nil { observability.MediaStorageFailed("reconcile_db", err); log.Printf("media database availability reconciliation failed: %v", err) }
+				if err := s.reconcile(ctx, db); err != nil { logB2StorageFailure("reconcile", err) }
+				if err := ReconcileDatabaseMedia(ctx, storage, db); err != nil { logB2StorageFailure("reconcile_db", err) }
 			}
 		}
 		reconcile()
