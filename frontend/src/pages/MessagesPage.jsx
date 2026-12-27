@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CheckCheck, Loader2, MessageCircle, MessageSquarePlus, Mic, MicOff, MoreHorizontal, PhoneOff, Plus, Search, Send, Users, Video, VideoOff } from "lucide-react";
+import { ArrowLeft, CheckCheck, Loader2, MessageCircle, MessageSquarePlus, Mic, MicOff, MoreHorizontal, PhoneOff, Search, Send, Users, Video, VideoOff } from "lucide-react";
 import "./MessagesPage.css";
 import { useAuth } from "../context/AuthContext";
 import { messageAPI } from "../services/message/messageApi";
