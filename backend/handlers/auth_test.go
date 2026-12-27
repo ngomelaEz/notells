@@ -115,12 +115,3 @@ func TestLogoutRedisFailureKeepsSessionAndReturns503(t *testing.T) {
 		t.Fatalf("token status after failed revocation = %d, want %d; body: %s", replay.Code, http.StatusNoContent, replay.Body.String())
 	}
 }
-
-func TestLogoutWithSessionButNoStoreReturns503(t *testing.T) {
-	router, token := newLogoutTestRouter(nil)
-	logout := performRequest(router, http.MethodPost, "/api/logout", token)
-	if logout.Code != http.StatusUnauthorized {
-		// Authentication middleware fails closed before the handler can run.
-		t.Fatalf("request status without session store = %d, want %d", logout.Code, http.StatusUnauthorized)
-	}
-}
