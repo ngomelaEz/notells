@@ -40,7 +40,7 @@ func optionalAuth(secret string, stores ...sessionValidator) gin.HandlerFunc {
 			}
 			return []byte(secret), nil
 		}, jwt.WithIssuer("notell-api"))
-		if err != nil || !parsed.Valid || claims.UserID == 0 {
+		if err != nil || !parsed.Valid || claims.UserID == 0 || claims.Subject != strconv.FormatUint(claims.UserID, 10) {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message": "Invalid or expired token"})
 			return
 		}
