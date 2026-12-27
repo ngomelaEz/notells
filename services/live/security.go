@@ -12,6 +12,8 @@ import (
 
 type LiveClaims struct {
 	UserID uint `json:"userId"`
+	Email string `json:"email"`
+	SessionID string `json:"sid"`
 	jwt.RegisteredClaims
 }
 
