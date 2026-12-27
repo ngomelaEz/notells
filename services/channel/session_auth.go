@@ -4,6 +4,7 @@ import (
  "context"
  "errors"
  "fmt"
+ "os"
  "strconv"
  "strings"
  "time"
@@ -49,7 +50,7 @@ func (s *redisSessionValidator) Close() error { if s == nil || s.client == nil {
 // and expire no later than 72 hours after it. All newer tokens require Redis.
 func validateUserSession(ctx context.Context, sessions sessionValidator, sid, userID string, claims jwt.RegisteredClaims) (bool, error) {
  if sid == "" {
-  cutoffRaw := strings.TrimSpace(getenv("SESSION_LEGACY_TOKEN_CUTOFF", ""))
+  cutoffRaw := strings.TrimSpace(os.Getenv("SESSION_LEGACY_TOKEN_CUTOFF"))
   cutoff, err := strconv.ParseInt(cutoffRaw, 10, 64)
   if err != nil || cutoff <= 0 || claims.IssuedAt == nil || claims.ExpiresAt == nil { return false, nil }
   deadline := cutoff + int64((72*time.Hour).Seconds())
