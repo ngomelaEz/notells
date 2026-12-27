@@ -16,8 +16,6 @@ import (
 
 const sharedSessionKeyPrefix = "notell:session:"
 
-type LiveClaims struct { UserID uint `json:"userId"`; Email string `json:"email"`; SessionID string `json:"sid"`; jwt.RegisteredClaims }
-
 type sessionValidator interface {
  Validate(context.Context, string, string) (bool, error)
  Ping(context.Context) error
