@@ -2,6 +2,7 @@ package main
 
 import (
  "context"
+ "encoding/hex"
  "errors"
  "fmt"
  "os"
@@ -33,7 +34,7 @@ func newRedisSessionValidator(redisURL string) (*redisSessionValidator, error) {
 
 func (s *redisSessionValidator) Validate(ctx context.Context, sid, userID string) (bool, error) {
  if s == nil || s.client == nil { return false, errors.New("shared session registry unavailable") }
- if sid == "" || userID == "" { return false, nil }
+ if len(sid) != 64 || userID == "" { return false, nil }; if _, err := hex.DecodeString(sid); err != nil { return false, nil }
  value, err := s.client.Get(ctx, sharedSessionKeyPrefix+sid).Result()
  if errors.Is(err, redis.Nil) { return false, nil }
  if err != nil { return false, err }
