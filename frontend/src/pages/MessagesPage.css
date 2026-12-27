@@ -1,0 +1,88 @@
+/* Messaging workspace — responsive, touch-first layout. */
+.messages-shell {
+  min-height: calc(100dvh - 3.5rem);
+  background:
+    radial-gradient(ellipse at 50% -15%, rgba(255,255,255,.055), transparent 48%),
+    #090909;
+}
+.messages-workspace {
+  min-height: calc(100dvh - 9rem);
+  background: rgba(12,12,12,.94);
+  box-shadow: 0 24px 90px rgba(0,0,0,.28);
+}
+.messages-sidebar,
+.messages-chat {
+  min-height: calc(100dvh - 9rem);
+  background: rgba(13,13,13,.96);
+}
+.messages-sidebar-scroll,
+.messages-history {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.12) transparent;
+}
+.messages-conversation {
+  -webkit-tap-highlight-color: transparent;
+}
+.messages-bubble {
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 18px rgba(0,0,0,.12);
+}
+.messages-chat {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.025), transparent 42%),
+    #0b0b0b;
+}
+.messages-history {
+  scroll-behavior: smooth;
+}
+.messages-composer textarea {
+  scrollbar-width: thin;
+}
+.messages-composer button,
+.messages-sidebar button,
+.messages-chat-header button {
+  -webkit-tap-highlight-color: transparent;
+}
+.messages-search input {
+  color-scheme: dark;
+}
+@media (min-width: 768px) {
+  .messages-workspace {
+    min-height: 0;
+    height: calc(100dvh - 2.5rem);
+  }
+  .messages-sidebar,
+  .messages-chat {
+    min-height: 0;
+    height: 100%;
+  }
+  .messages-chat {
+    min-width: 0;
+  }
+}
+@media (max-width: 767px) {
+  .messages-workspace {
+    min-height: calc(100dvh - 9rem);
+    overflow: visible;
+  }
+  .messages-chat {
+    min-height: calc(100dvh - 9rem);
+  }
+  .messages-history {
+    min-height: 18rem;
+  }
+  .messages-composer {
+    padding-bottom: max(.85rem, env(safe-area-inset-bottom));
+    background: rgba(10,10,10,.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .messages-history {
+    scroll-behavior: auto;
+  }
+  .messages-conversation,
+  .messages-composer button {
+    transition: none;
+  }
+}
