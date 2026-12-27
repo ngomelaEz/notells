@@ -17,7 +17,7 @@ func (f fakeSessionValidator) Ping(context.Context)error{return f.err}
 
 func TestValidateUserSessionRequiresActiveRedisSession(t *testing.T){
  claims:=jwt.RegisteredClaims{IssuedAt:jwt.NewNumericDate(time.Now().Add(-time.Minute)),ExpiresAt:jwt.NewNumericDate(time.Now().Add(time.Hour))}
- if ok,err:=validateUserSession(context.Background(),fakeSessionValidator{valid:true},"sid-1","42",claims);err!=nil||!ok{t.Fatalf("active session = %v, %v; want true,nil",ok,err)}
+ if ok,err:=validateUserSession(context.Background(),fakeSessionValidator{valid:true},"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","42",claims);err!=nil||!ok{t.Fatalf("active session = %v, %v; want true,nil",ok,err)}
  if ok,err:=validateUserSession(context.Background(),fakeSessionValidator{valid:false},"sid-1","42",claims);err!=nil||ok{t.Fatalf("revoked session = %v, %v; want false,nil",ok,err)}
  if ok,err:=validateUserSession(context.Background(),fakeSessionValidator{err:errors.New("redis unavailable")},"sid-1","42",claims);err==nil||ok{t.Fatalf("Redis failure = %v, %v; want false,error",ok,err)}
 }
