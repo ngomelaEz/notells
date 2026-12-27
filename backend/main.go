@@ -53,7 +53,7 @@ func serveMedia(storage services.MediaStorage, access func(context.Context, stri
 				c.JSON(http.StatusNotFound, gin.H{"message": "media not found"})
 				return
 			}
-			observability.Event("MEDIA_ACCESS_CHECK_FAILED", map[string]any{"error": err})
+			observability.Event("MEDIA_ACCESS_CHECK_FAILED", map[string]any{"error_type": fmt.Sprintf("%T", err)})
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed checking media"})
 			return
 		}
