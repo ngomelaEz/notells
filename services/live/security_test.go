@@ -44,7 +44,7 @@ func TestLiveAuthBindsSubjectToUserID(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	const secret = "live-service-test-secret-with-enough-length"
 	router := gin.New()
-	router.Use(authMiddleware(secret))
+	router.Use(authMiddleware(secret, fakeSessionValidator{valid: true}))
 	router.GET("/protected", func(c *gin.Context) { c.Status(http.StatusOK) })
 	for _, tt := range []struct { name string; userID uint; subject string; want int }{
 		{"matching claims", 42, "42", http.StatusOK},
@@ -52,7 +52,7 @@ func TestLiveAuthBindsSubjectToUserID(t *testing.T) {
 		{"missing user id", 0, "42", http.StatusUnauthorized},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			claims := LiveClaims{UserID:tt.userID, RegisteredClaims:jwt.RegisteredClaims{Issuer:"notell-api", Subject:tt.subject, IssuedAt:jwt.NewNumericDate(time.Now()), NotBefore:jwt.NewNumericDate(time.Now().Add(-time.Second)), ExpiresAt:jwt.NewNumericDate(time.Now().Add(time.Minute))}}
+			claims := LiveClaims{UserID:tt.userID, SessionID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", RegisteredClaims:jwt.RegisteredClaims{Issuer:"notell-api", Subject:tt.subject, IssuedAt:jwt.NewNumericDate(time.Now()), NotBefore:jwt.NewNumericDate(time.Now().Add(-time.Second)), ExpiresAt:jwt.NewNumericDate(time.Now().Add(time.Minute))}}
 			token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
 			if err != nil { t.Fatal(err) }
 			req := httptest.NewRequest(http.MethodGet, "/protected", nil)
