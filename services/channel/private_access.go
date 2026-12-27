@@ -1,7 +1,8 @@
 package main
 
 import (
-	"net/http"
+	"context"
+ "net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -13,7 +14,7 @@ import (
 
 // optionalAuth authenticates a request when credentials are supplied while
 // preserving anonymous access to public channels.
-func optionalAuth(secret string) gin.HandlerFunc {
+func optionalAuth(secret string, stores ...sessionValidator) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token := ""
 		if header := strings.TrimSpace(c.GetHeader("Authorization")); header != "" {
@@ -43,6 +44,13 @@ func optionalAuth(secret string) gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message": "Invalid or expired token"})
 			return
 		}
+		var sessions sessionValidator
+		if len(stores) > 0 { sessions = stores[0] }
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
+		valid, sessionErr := validateUserSession(ctx, sessions, claims.SessionID, strconv.FormatUint(claims.UserID, 10), claims.RegisteredClaims)
+		if sessionErr != nil { c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"message":"session validation temporarily unavailable"}); return }
+		if !valid { c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"message":"session revoked or invalid"}); return }
 		c.Set("userId", claims.UserID)
 		c.Set("email", claims.Email)
 		c.Next()
