@@ -268,7 +268,7 @@ func s3StatusCode(err error) int {
 func (s *s3MediaStorage) Open(ctx context.Context, key, rng string) (io.ReadCloser, string, int64, string, error) {
 	input := &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)}
 	if rng != "" {
-		if !validOpenEndedByteRange(rng) { return nil, "", 0, "", errors.New("invalid byte range") }
+		if !validOpenEndedByteRange(rng) { return nil, "", 0, "", ErrInvalidMediaRange }
 		input.Range = aws.String(rng)
 	}
 	out, err := s.client.GetObject(ctx, input)
