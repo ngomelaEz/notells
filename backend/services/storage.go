@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -372,8 +371,8 @@ func StartMediaReconciler(ctx context.Context, storage MediaStorage, db *gorm.DB
 		reconcile := func() {
 			ReconcileMediaState(db)
 			if s, ok := storage.(*s3MediaStorage); ok {
-				if err := s.reconcile(ctx, db); err != nil { logB2StorageFailure("reconcile", err); log.Printf("media reconciliation failed: %v", err) }
-				if err := ReconcileDatabaseMedia(ctx, storage, db); err != nil { logB2StorageFailure("reconcile_db", err); log.Printf("media database availability reconciliation failed: %v", err) }
+				if err := s.reconcile(ctx, db); err != nil { logB2StorageFailure("reconcile", err) }
+				if err := ReconcileDatabaseMedia(ctx, storage, db); err != nil { logB2StorageFailure("reconcile_db", err) }
 			}
 		}
 		reconcile()
