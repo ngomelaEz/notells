@@ -14,6 +14,7 @@ func signedPaymentTestToken(t *testing.T, secret string, userID uint, subject st
 	t.Helper()
 	claims := paymentAuthClaims{
 		UserID: userID,
+		SessionID: "test-session",
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    "notell-api",
 			Subject:   subject,
@@ -32,7 +33,7 @@ func signedPaymentTestToken(t *testing.T, secret string, userID uint, subject st
 func TestPaymentAuthRequiresSubjectToMatchUserID(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	const secret = "test-secret-with-sufficient-entropy-for-payment-auth"
-	server := &Server{cfg: Config{JWTSecret: secret}}
+	server := &Server{cfg: Config{JWTSecret: secret}, sessions: fakeSessionValidator{valid: true}}
 
 	tests := []struct {
 		name       string
