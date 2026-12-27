@@ -21,6 +21,7 @@ type Config struct {
 	DBPassword string
 	DBName string
 	JWTSecret string
+	RedisURL string
 	GoogleClientID string
 	GoogleClientSecret string
 	GoogleRedirectURL string
@@ -49,6 +50,7 @@ func Load() *Config {
 		DBPassword: getEnv("DB_PASSWORD", "postgres"),
 		DBName: strings.TrimSpace(getEnv("DB_NAME", "notell_db")),
 		JWTSecret: getEnv("JWT_SECRET", "super-secret-key-change-me"),
+		RedisURL: strings.TrimSpace(getEnv("REDIS_URL", "")),
 		GoogleClientID: strings.TrimSpace(getEnv("GOOGLE_CLIENT_ID", "")),
 		GoogleClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
 		GoogleRedirectURL: strings.TrimSpace(getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/api/auth/google/callback")),
@@ -79,6 +81,7 @@ func (c *Config) Validate() error {
 
 	if appEnv == "production" {
 		if c.JWTSecret == "" || c.JWTSecret == "super-secret-key-change-me" { return errors.New("JWT_SECRET must be set to a secure value in production") }
+		if c.RedisURL == "" { return errors.New("REDIS_URL is required in production for shared session security") }
 		if len(c.JWTSecret) < 32 { return errors.New("JWT_SECRET must be at least 32 characters in production") }
 		if c.DatabaseURL == "" && (c.DBPassword == "" || c.DBPassword == "postgres") { return errors.New("DB_PASSWORD must be set to a secure value in production") }
 		if c.GoogleClientID == "" || c.GoogleClientSecret == "" || c.GoogleRedirectURL == "" { return errors.New("Google OAuth configuration must be set in production") }

@@ -36,6 +36,11 @@ services:
         value: core
       - key: JWT_SECRET
         generateValue: true
+      - key: REDIS_URL
+        fromService:
+          name: notell-message-bus
+          type: keyvalue
+          property: connectionString
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
