@@ -140,6 +140,13 @@ services:
     startCommand: ./app
     healthCheckPath: /ready
     envVars:
+      - key: REDIS_URL
+        fromService:
+          name: notell-message-bus
+          type: keyvalue
+          property: connectionString
+      - key: SESSION_LEGACY_TOKEN_CUTOFF
+        value: "1798761600"
       - key: APP_ENV
         value: production
       - key: PORT
@@ -180,6 +187,8 @@ services:
     startCommand: ./app
     healthCheckPath: /ready
     envVars:
+      - key: SESSION_LEGACY_TOKEN_CUTOFF
+        value: "1798761600"
       - key: REDIS_URL
         fromService:
           name: notell-message-bus
@@ -222,6 +231,13 @@ services:
     startCommand: ./app
     healthCheckPath: /ready
     envVars:
+      - key: REDIS_URL
+        fromService:
+          name: notell-message-bus
+          type: keyvalue
+          property: connectionString
+      - key: SESSION_LEGACY_TOKEN_CUTOFF
+        value: "1798761600"
       - key: APP_ENV
         value: production
       - key: PORT
@@ -279,6 +295,13 @@ services:
     startCommand: ./app
     healthCheckPath: /ready
     envVars:
+      - key: REDIS_URL
+        fromService:
+          name: notell-message-bus
+          type: keyvalue
+          property: connectionString
+      - key: SESSION_LEGACY_TOKEN_CUTOFF
+        value: "1798761600"
       - key: APP_ENV
         value: production
       - key: PORT
