@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CheckCheck, Loader2, MessageCircle, MessageSquarePlus, Mic, MicOff, MoreHorizontal, PhoneOff, Search, Send, Users, Video, VideoOff } from "lucide-react";
+import { ArrowLeft, CheckCheck, Loader2, MessageCircle, MessageSquarePlus, Mic, MicOff, PhoneOff, Search, Send, Users, Video, VideoOff } from "lucide-react";
 import "./MessagesPage.css";
 import { useAuth } from "../context/AuthContext";
 import { messageAPI } from "../services/message/messageApi";
@@ -585,7 +585,7 @@ export default function MessagesPage() {
               {selected.type === "GROUP" ? <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-neutral-300"><Users size={17}/></div> : <Avatar user={contacts.find((contact) => String(contact.id) === String((selected.memberIds || []).find((id) => String(id) !== String(user?.id)))) || { username: conversationLabel(selected, contacts, user?.id) }} />}
               <div className="min-w-0"><h2 className="truncate text-sm font-extrabold text-white">{conversationLabel(selected, contacts, user?.id)}</h2><p className="mt-0.5 text-[10px] text-neutral-500">{typingUsers.length ? (typingUsers.length === 1 ? "Someone is typing…" : `${typingUsers.length} people are typing…`) : selected.type === "GROUP" ? "Group conversation" : "Direct message"}{selected.unreadCount > 0 ? ` · ${selected.unreadCount} unread` : ""}</p></div>
             </div>
-            <div className="flex items-center gap-1.5"><button type="button" onClick={() => void startCall()} className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.035] text-neutral-300 transition hover:bg-white/[0.09] hover:text-white" title="Start video call" aria-label="Start video call"><Video size={18}/></button><button type="button" className="flex h-10 w-10 items-center justify-center rounded-xl text-neutral-500 hover:bg-white/[0.06] hover:text-white" title="Conversation options" aria-label="Conversation options"><MoreHorizontal size={19}/></button></div>
+            <div className="flex items-center gap-1.5"><button type="button" onClick={() => void startCall()} className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.035] text-neutral-300 transition hover:bg-white/[0.09] hover:text-white" title="Start video call" aria-label="Start video call"><Video size={18}/></button></div>
           </header>
           <div ref={messagesContainerRef} className="messages-history min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
             {hasMore && <button type="button" onClick={() => void loadOlder()} disabled={loadingMore} className="mx-auto mb-5 flex items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.035] px-4 py-2 text-[10px] font-bold text-neutral-400 transition hover:bg-white/[0.08] disabled:opacity-40">{loadingMore && <Loader2 size={12} className="animate-spin"/>}{loadingMore ? "Loading earlier messages" : "Load earlier messages"}</button>}
