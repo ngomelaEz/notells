@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, Mic, MicOff, PhoneOff, Plus, Send, Video, VideoOff, Loader2 } from "lucide-react";
+import { ArrowLeft, CheckCheck, Loader2, MessageCircle, MessageSquarePlus, Mic, MicOff, PhoneOff, Search, Send, Users, Video, VideoOff } from "lucide-react";
+import "./MessagesPage.css";
 import { useAuth } from "../context/AuthContext";
 import { messageAPI } from "../services/message/messageApi";
 import API, { getApiErrorMessage, getFileUrl } from "../utils/api";
@@ -27,6 +28,17 @@ function relationshipLabel(value) {
   return value === "mutual" ? "Mutual" : value === "following" ? "Following" : "Follower";
 }
 
+function conversationLabel(conversation, contacts, currentUserId) {
+  if (conversation.type === "GROUP") return conversation.title || "Group conversation";
+  const otherId = (conversation.memberIds || []).find((id) => String(id) !== String(currentUserId));
+  const person = contacts.find((contact) => String(contact.id) === String(otherId));
+  return person?.username || conversation.title || "Direct conversation";
+}
+
+function conversationPreview(conversation) {
+  return conversation.lastMessage?.body || conversation.lastMessage?.content || conversation.preview || "Start a conversation";
+}
+
 export default function MessagesPage() {
   const { user } = useAuth();
   const [contacts, setContacts] = useState([]);
@@ -44,6 +56,7 @@ export default function MessagesPage() {
   const [callMuted, setCallMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState("");
   const wsRef = useRef(null);
   const typingTimersRef = useRef(new Map());
   const typingStopTimerRef = useRef(null);
@@ -522,50 +535,78 @@ export default function MessagesPage() {
     setCameraOff((value) => !value);
   };
 
-  return <section className="flex min-h-screen w-full bg-neutral-950 pb-24 text-neutral-100 md:pb-6">
-    <div className="mx-auto flex w-full max-w-6xl overflow-hidden md:my-5 md:h-[calc(100vh-2.5rem)] md:rounded-3xl md:border md:border-neutral-800">
-      <aside className={`w-full border-neutral-800 md:w-80 md:border-r ${selected ? "hidden md:block" : "block"}`}>
-        <div className="flex items-center justify-between border-b border-neutral-800 p-4">
-          <div><h1 className="text-xl font-black">Messages</h1><p className="text-[11px] text-neutral-600">Followers & following</p></div>
-          <button type="button" onClick={createGroup} disabled={creating || !contacts.length} className="rounded-xl border border-neutral-800 p-2 text-neutral-400 hover:text-white disabled:opacity-40" title="Create group"><Plus size={17}/></button>
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleConversations = conversations.filter((conversation) => {
+    const label = conversationLabel(conversation, contacts, user?.id).toLowerCase();
+    return !normalizedSearch || label.includes(normalizedSearch) || conversationPreview(conversation).toLowerCase().includes(normalizedSearch);
+  });
+  const visibleContacts = contacts.filter((contact) => !normalizedSearch || String(contact.username || "").toLowerCase().includes(normalizedSearch));
+
+  return <section className="messages-shell min-h-screen w-full bg-neutral-950 pb-24 text-neutral-100 md:pb-5">
+    <div className="messages-workspace mx-auto flex w-full max-w-7xl overflow-hidden md:my-5 md:h-[calc(100dvh-2.5rem)] md:rounded-[1.75rem] md:border md:border-white/[0.08]">
+      <aside className={`messages-sidebar w-full border-neutral-800 md:w-[22rem] md:shrink-0 md:border-r ${selected ? "hidden md:flex" : "flex"} flex-col`}>
+        <div className="border-b border-white/[0.07] px-5 pb-4 pt-5">
+          <div className="flex items-center justify-between">
+            <div><p className="text-[10px] font-bold uppercase tracking-[0.24em] text-neutral-500">Notell inbox</p><h1 className="mt-1 text-2xl font-black tracking-tight">Messages</h1></div>
+            <button type="button" onClick={createGroup} disabled={creating || !contacts.length} className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-neutral-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40" title="Create group" aria-label="Create group">{creating ? <Loader2 size={18} className="animate-spin"/> : <Users size={18}/>}</button>
+          </div>
+          <label className="messages-search mt-5 flex h-11 items-center gap-2.5 rounded-2xl border border-white/[0.07] bg-white/[0.035] px-3.5 text-neutral-500 focus-within:border-white/20 focus-within:bg-white/[0.055]">
+            <Search size={16}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search conversations or people" className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-neutral-600"/>
+          </label>
         </div>
-        <div className="border-b border-neutral-800 p-3">
-          <p className="mb-2 px-1 text-[10px] font-black uppercase tracking-widest text-neutral-600">People you have a relationship with</p>
-          {loading ? <Loader2 className="mx-auto my-8 animate-spin text-neutral-700"/> : contacts.length ? contacts.map((f) => <button type="button" key={f.id} onClick={() => void openContact(f)} className="flex w-full items-center gap-3 rounded-2xl p-2.5 text-left hover:bg-neutral-900"><Avatar user={f}/><div className="min-w-0"><p className="truncate text-sm font-bold">{f.username}</p><p className="text-[10px] text-neutral-600">{relationshipLabel(f.relationship)}</p></div></button>) : <p className="p-3 text-xs text-neutral-600">People you follow or who follow you will appear here.</p>}
+        <div className="messages-sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4">
+          <div className="mb-5">
+            <div className="mb-3 flex items-center justify-between px-2"><h2 className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-neutral-500">Recent conversations</h2><span className="text-[10px] tabular-nums text-neutral-600">{visibleConversations.length}</span></div>
+            {loading ? <div className="flex items-center justify-center py-10 text-neutral-600"><Loader2 size={19} className="animate-spin"/></div> : visibleConversations.length ? <div className="space-y-1">
+              {visibleConversations.map((conversation) => {
+                const title = conversationLabel(conversation, contacts, user?.id);
+                const person = contacts.find((contact) => String(contact.id) === String((conversation.memberIds || []).find((id) => String(id) !== String(user?.id))));
+                const active = selected?.id === conversation.id;
+                return <button type="button" key={conversation.id} onClick={() => { setError(""); setSelected(conversation); }} className={`messages-conversation flex w-full items-center gap-3 rounded-2xl p-3 text-left transition ${active ? "bg-white/[0.1] ring-1 ring-white/[0.08]" : "hover:bg-white/[0.045]"}`}>
+                  <div className="relative">{conversation.type === "GROUP" ? <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-neutral-800 text-neutral-300"><Users size={18}/></div> : <Avatar user={person || { username: title }} />}{conversation.unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-neutral-950 bg-emerald-400"/>}</div>
+                  <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className={`truncate text-[13px] font-bold ${active ? "text-white" : "text-neutral-200"}`}>{title}</p>{conversation.unreadCount > 0 && <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 text-[9px] font-bold text-emerald-300">{conversation.unreadCount}</span>}</div><p className="mt-1 truncate text-[11px] text-neutral-500">{conversationPreview(conversation)}</p></div>
+                </button>;
+              })}
+            </div> : <p className="rounded-2xl border border-dashed border-white/[0.08] px-4 py-6 text-center text-xs leading-5 text-neutral-600">No conversations yet. Start one with someone below.</p>}
+          </div>
+          <div className="border-t border-white/[0.06] pt-5">
+            <div className="mb-3 flex items-center justify-between px-2"><h2 className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-neutral-500">People</h2><span className="text-[10px] tabular-nums text-neutral-600">{visibleContacts.length}</span></div>
+            {visibleContacts.length ? <div className="space-y-1">{visibleContacts.map((contact) => <button type="button" key={contact.id} onClick={() => void openContact(contact)} className="flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition hover:bg-white/[0.045]"><Avatar user={contact}/><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-neutral-200">{contact.username}</p><p className="mt-0.5 text-[10px] text-neutral-600">{relationshipLabel(contact.relationship)}</p></div><MessageSquarePlus size={16} className="text-neutral-600"/></button>)}</div> : <p className="px-2 text-xs text-neutral-600">No matching people found.</p>}
+          </div>
         </div>
+        <div className="border-t border-white/[0.07] px-5 py-3"><p className="text-[10px] text-neutral-600">Your conversations stay connected across devices.</p></div>
       </aside>
 
-      <main className={`flex min-w-0 flex-1 flex-col ${selected ? "flex" : "hidden md:flex"}`}>
-        {selected ? <><header className="flex items-center justify-between border-b border-neutral-800 p-4">
-          <div className="flex items-center gap-3"><button type="button" onClick={() => setSelected(null)} className="text-neutral-500 md:hidden">←</button><div><h2 className="font-black">{selected.title || "Conversation"}</h2><p className="text-[10px] text-neutral-600">{typingUsers.length ? (typingUsers.length === 1 ? "Someone is typing…" : `${typingUsers.length} people are typing…`) : (selected.type === "GROUP" ? "Group chat" : "Direct message")}{selected.unreadCount > 0 ? ` · ${selected.unreadCount} unread` : ""}</p></div></div>
-          <button type="button" onClick={() => void startCall()} className="rounded-xl border border-neutral-800 p-2 text-neutral-400 hover:text-white" title="Start video call"><Video size={18}/></button>
-        </header>
-        <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4">{hasMore && <button type="button" onClick={() => void loadOlder()} disabled={loadingMore} className="mx-auto mb-3 block rounded-xl border border-neutral-800 px-3 py-2 text-[10px] font-bold text-neutral-500 disabled:opacity-40">{loadingMore ? "Loading…" : "Load older messages"}</button>}<div className="mx-auto max-w-2xl space-y-2">{messages.map((m) => <div key={m.id} className={`flex ${String(m.senderId) === String(user?.id) ? "justify-end" : "justify-start"}`}><div className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-sm ${String(m.senderId) === String(user?.id) ? "bg-neutral-100 text-neutral-950" : "bg-neutral-900 text-neutral-200"}`}><p className="whitespace-pre-wrap break-words">{m.body}</p>{m.status === "sending" && <p className="mt-1 text-[10px] opacity-50">Sending…</p>}{m.status === "failed" && <button type="button" onClick={() => retryMessage(m)} className="mt-1 block text-[10px] font-bold text-red-600 underline">Not sent · Retry</button>}{m.readAt && selected.type === "DIRECT" && String(m.senderId) === String(user?.id) ? <p className="mt-1 text-right text-[10px] opacity-50">Seen</p> : m.deliveredAt && selected.type === "DIRECT" && String(m.senderId) === String(user?.id) ? <p className="mt-1 text-right text-[10px] opacity-50">{m.deviceCount > 0 ? `Delivered · ${m.deviceCount} device${m.deviceCount === 1 ? "" : "s"}` : "Delivered"}</p> : null}</div></div>)}</div></div>
-        <form onSubmit={(e) => { e.preventDefault(); send(); }} className="border-t border-neutral-800 p-3"><div className="mx-auto flex max-w-2xl items-center gap-2"><input value={body} onChange={(e) => handleBodyChange(e.target.value)} placeholder="Message your connection…" className="min-w-0 flex-1 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm outline-none placeholder:text-neutral-600 focus:border-neutral-600"/><button type="submit" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-950 hover:bg-white"><Send size={17}/></button></div></form>
-        </> : <div className="hidden flex-1 flex-col items-center justify-center text-center md:flex"><MessageCircle size={42} className="text-neutral-700"/><h2 className="mt-4 text-lg font-black">Your messages</h2><p className="mt-1 max-w-sm text-xs leading-5 text-neutral-600">Choose someone you follow or who follows you to chat, create a group, or start a video meeting.</p></div>}
+      <main className={`messages-chat min-w-0 flex-1 flex-col ${selected ? "flex" : "hidden md:flex"}`}>
+        {selected ? <>
+          <header className="messages-chat-header flex h-[4.6rem] shrink-0 items-center justify-between border-b border-white/[0.07] px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <button type="button" onClick={() => setSelected(null)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-neutral-400 hover:bg-white/[0.06] hover:text-white md:hidden" aria-label="Back to conversations"><ArrowLeft size={19}/></button>
+              {selected.type === "GROUP" ? <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-neutral-300"><Users size={17}/></div> : <Avatar user={contacts.find((contact) => String(contact.id) === String((selected.memberIds || []).find((id) => String(id) !== String(user?.id)))) || { username: conversationLabel(selected, contacts, user?.id) }} />}
+              <div className="min-w-0"><h2 className="truncate text-sm font-extrabold text-white">{conversationLabel(selected, contacts, user?.id)}</h2><p className="mt-0.5 text-[10px] text-neutral-500">{typingUsers.length ? (typingUsers.length === 1 ? "Someone is typing…" : `${typingUsers.length} people are typing…`) : selected.type === "GROUP" ? "Group conversation" : "Direct message"}{selected.unreadCount > 0 ? ` · ${selected.unreadCount} unread` : ""}</p></div>
+            </div>
+            <div className="flex items-center gap-1.5"><button type="button" onClick={() => void startCall()} className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.035] text-neutral-300 transition hover:bg-white/[0.09] hover:text-white" title="Start video call" aria-label="Start video call"><Video size={18}/></button></div>
+          </header>
+          <div ref={messagesContainerRef} className="messages-history min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+            {hasMore && <button type="button" onClick={() => void loadOlder()} disabled={loadingMore} className="mx-auto mb-5 flex items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.035] px-4 py-2 text-[10px] font-bold text-neutral-400 transition hover:bg-white/[0.08] disabled:opacity-40">{loadingMore && <Loader2 size={12} className="animate-spin"/>}{loadingMore ? "Loading earlier messages" : "Load earlier messages"}</button>}
+            <div className="mx-auto flex max-w-3xl flex-col gap-3">
+              {messages.length === 0 && <div className="my-auto flex min-h-64 flex-col items-center justify-center text-center"><div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.035] text-neutral-400"><MessageCircle size={23}/></div><h3 className="mt-4 text-sm font-bold text-neutral-200">A fresh conversation</h3><p className="mt-1 max-w-xs text-xs leading-5 text-neutral-600">Say hello and start the conversation.</p></div>}
+              {messages.map((message) => {
+                const own = String(message.senderId) === String(user?.id);
+                return <div key={message.id} className={`flex ${own ? "justify-end" : "justify-start"}`}><div className={`messages-bubble max-w-[min(82%,38rem)] rounded-[1.35rem] px-4 py-3 text-[13px] leading-5 ${own ? "rounded-br-md bg-neutral-100 text-neutral-950" : "rounded-bl-md border border-white/[0.06] bg-[#171717] text-neutral-200"}`}><p className="whitespace-pre-wrap break-words">{message.body}</p><div className={`mt-1.5 flex items-center justify-end gap-1.5 text-[9px] ${own ? "text-neutral-500" : "text-neutral-600"}`}>{message.status === "sending" && <span>Sending…</span>}{message.status === "failed" && <button type="button" onClick={() => retryMessage(message)} className="font-bold text-red-400 underline">Not sent · Retry</button>}{own && message.readAt && selected.type === "DIRECT" ? <><span>Seen</span><CheckCheck size={13}/></> : own && message.deliveredAt && selected.type === "DIRECT" ? <><span>Delivered</span><CheckCheck size={13}/></> : own && message.status !== "sending" && message.status !== "failed" ? <span>Sent</span> : null}</div></div></div>;
+              })}
+            </div>
+          </div>
+          {error && <div role="status" className="mx-4 mb-2 rounded-xl border border-red-900/40 bg-red-950/40 px-3 py-2 text-[11px] text-red-300 sm:mx-6">{error}</div>}
+          <form onSubmit={(event) => { event.preventDefault(); send(); }} className="messages-composer shrink-0 border-t border-white/[0.07] px-3 py-3 sm:px-6 sm:py-4">
+            <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-[1.35rem] border border-white/[0.09] bg-white/[0.035] p-2 transition focus-within:border-white/20 focus-within:bg-white/[0.05]"><textarea value={body} onChange={(event) => handleBodyChange(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }} rows={1} placeholder="Write a message…" aria-label="Write a message" className="max-h-32 min-h-10 min-w-0 flex-1 resize-y bg-transparent px-2 py-2.5 text-[13px] leading-5 text-white outline-none placeholder:text-neutral-600"/><button type="submit" disabled={!body.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-neutral-950 transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-30" aria-label="Send message"><Send size={17}/></button></div>
+            <p className="mx-auto mt-2 max-w-3xl px-1 text-[9px] text-neutral-700">Enter to send · Shift + Enter for a new line</p>
+          </form>
+        </> : <div className="messages-empty hidden flex-1 flex-col items-center justify-center px-8 text-center md:flex"><div className="relative flex h-24 w-24 items-center justify-center rounded-[2rem] border border-white/[0.08] bg-white/[0.035] text-neutral-400"><MessageCircle size={37}/><span className="absolute -right-1 -top-1 h-4 w-4 rounded-full border-4 border-neutral-950 bg-emerald-400"/></div><p className="mt-7 text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-600">Stay connected</p><h2 className="mt-2 text-2xl font-black tracking-tight">Your conversations, together.</h2><p className="mt-3 max-w-sm text-xs leading-6 text-neutral-500">Choose a recent conversation or find someone from your connections to send a message, share an update or start a video call.</p><div className="mt-7 flex items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.025] px-4 py-2 text-[10px] text-neutral-500"><CheckCheck size={13} className="text-emerald-400"/> Realtime messaging</div></div>}
       </main>
     </div>
-
-    {error && <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-red-900/50 bg-red-950/90 px-4 py-3 text-xs text-red-300">{error}</div>}
-
-    {call && callState !== "live" && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4">
-      <div className="w-full max-w-md rounded-3xl border border-neutral-800 bg-neutral-950 p-6">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-neutral-900"><Video/></div>
-        <h3 className="mt-4 text-center text-lg font-black">{callState === "connecting" ? "Connecting…" : "Video call invitation"}</h3>
-        <p className="mt-2 text-center text-xs leading-5 text-neutral-500">{callState === "connecting" ? "Joining the secure LiveKit room." : "You have been invited to a private video call."}</p>
-        {callState !== "connecting" && <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => cleanupCall()} className="rounded-xl border border-neutral-800 py-3 text-xs font-bold">Decline</button><button type="button" onClick={() => void joinIncomingCall()} className="rounded-xl bg-neutral-100 py-3 text-xs font-black text-neutral-950">Join call</button></div>}
-      </div>
-    </div>}
-
-    {call && callState === "live" && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4">
-      <div className="w-full max-w-4xl overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-950">
-        <div className="flex items-center justify-between border-b border-neutral-800 px-4 py-3"><div><p className="text-sm font-black">Video call</p><p className="text-[10px] text-neutral-600">{call.roomName || "LiveKit room"}</p></div><button type="button" onClick={() => void endCall()} className="rounded-xl bg-red-600 px-3 py-2 text-[10px] font-black text-white"><PhoneOff size={14} className="mr-1 inline"/> End</button></div>
-        <div className="relative aspect-video bg-black">
-          <div ref={remoteContainerRef} className="grid h-full w-full grid-cols-1 gap-2 p-2 sm:grid-cols-2"/>
-          <video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-3 right-3 h-32 w-48 rounded-2xl border border-white/20 bg-neutral-900 object-cover shadow-2xl"/>
-          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-2"><button type="button" onClick={toggleMute} className="rounded-full bg-black/75 p-3 text-white" aria-label={callMuted ? "Unmute microphone" : "Mute microphone"}>{callMuted?<MicOff size={17}/>:<Mic size={17}/>}</button><button type="button" onClick={toggleCamera} className="rounded-full bg-black/75 p-3 text-white" aria-label={cameraOff ? "Enable camera" : "Disable camera"}>{cameraOff?<VideoOff size={17}/>:<Video size={17}/>}</button><button type="button" onClick={() => void endCall()} className="rounded-full bg-red-600 p-3 text-white" aria-label={String(call?.from || call?.call?.createdBy || call?.createdBy) === String(user?.id) ? "End call" : "Leave call"}><PhoneOff size={17}/></button></div>
-        </div>
-      </div>
-    </div>}
+    {error && !selected && <div role="status" className="fixed bottom-24 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-xl border border-red-900/50 bg-red-950/90 px-4 py-3 text-xs text-red-300">{error}</div>}
+    {call && callState !== "live" && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4"><div className="w-full max-w-md rounded-3xl border border-neutral-800 bg-neutral-950 p-6"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-neutral-900"><Video/></div><h3 className="mt-4 text-center text-lg font-black">{callState === "connecting" ? "Connecting…" : "Video call invitation"}</h3><p className="mt-2 text-center text-xs leading-5 text-neutral-500">{callState === "connecting" ? "Joining the secure LiveKit room." : "You have been invited to a private video call."}</p>{callState !== "connecting" && <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => cleanupCall()} className="rounded-xl border border-neutral-800 py-3 text-xs font-bold">Decline</button><button type="button" onClick={() => void joinIncomingCall()} className="rounded-xl bg-neutral-100 py-3 text-xs font-black text-neutral-950">Join call</button></div>}</div></div>}
+    {call && callState === "live" && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4"><div className="w-full max-w-4xl overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-950"><div className="flex items-center justify-between border-b border-neutral-800 px-4 py-3"><div><p className="text-sm font-black">Video call</p><p className="text-[10px] text-neutral-600">{call.roomName || "LiveKit room"}</p></div><button type="button" onClick={() => void endCall()} className="rounded-xl bg-red-600 px-3 py-2 text-[10px] font-black text-white"><PhoneOff size={14} className="mr-1 inline"/> End</button></div><div className="relative aspect-video bg-black"><div ref={remoteContainerRef} className="grid h-full w-full grid-cols-1 gap-2 p-2 sm:grid-cols-2"/><video ref={localVideoRef} autoPlay muted playsInline className="absolute bottom-3 right-3 h-32 w-48 rounded-2xl border border-white/20 bg-neutral-900 object-cover shadow-2xl"/><div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-2"><button type="button" onClick={toggleMute} className="rounded-full bg-black/75 p-3 text-white" aria-label={callMuted ? "Unmute microphone" : "Mute microphone"}>{callMuted?<MicOff size={17}/>:<Mic size={17}/>}</button><button type="button" onClick={toggleCamera} className="rounded-full bg-black/75 p-3 text-white" aria-label={cameraOff ? "Enable camera" : "Disable camera"}>{cameraOff?<VideoOff size={17}/>:<Video size={17}/>}</button><button type="button" onClick={() => void endCall()} className="rounded-full bg-red-600 p-3 text-white" aria-label={String(call?.from || call?.call?.createdBy || call?.createdBy) === String(user?.id) ? "End call" : "Leave call"}><PhoneOff size={17}/></button></div></div></div></div>}
   </section>;
 }
